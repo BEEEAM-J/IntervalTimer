@@ -1,6 +1,7 @@
 package com.beeeam.data.local.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -14,11 +15,14 @@ import dev.zacsweers.metro.SingleIn
  * 러닝 기록 DB.
  *
  * 테이블을 바꾸면 `version` 을 올리고 마이그레이션을 추가한다. 버전별 구조는 `data/local/schemas/` 에 남는다.
+ *
+ * - 1 → 2: 기록하는 동안 저장하기 위해 `ended_at` 을 비워 둘 수 있게 했다. (자동 마이그레이션)
  */
 @Database(
     entities = [RunningSessionEntity::class, LocationPointEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class RunningDatabase : RoomDatabase() {
     abstract fun runningSessionDao(): RunningSessionDao

@@ -160,7 +160,7 @@ class RunningTrackerImpl(
     private suspend fun save(session: RunningSession): RunningSession {
         if (session.segments.isEmpty()) return session
         return try {
-            session.copy(id = runningRepository.save(session))
+            session.copy(id = runningRepository.create(session))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
