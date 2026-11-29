@@ -28,8 +28,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -39,11 +42,12 @@ import kotlin.time.TimeSource
  *
  * 앱 전체에서 하나만 있어서([SingleIn]) 화면과 위치 추적 Service 가 같은 기록 상태를 본다.
  * 기록을 시작하면 [LocationTrackingService] 를 띄워, 화면이 꺼져도 위치를 계속 받게 한다.
- * 기록을 마치면 화면과 상관없이 [RunningRepository] 에 자동으로 저장한다.
+ * 기록은 화면과 상관없이 [RunningRepository] 에 자동으로 저장한다. 시작할 때 만들고, 기록하는 동안 1분마다와 일시정지할 때,
+ * 마칠 때 갱신해서 앱이 강제 종료돼도 마지막 저장까지는 남게 한다.
  * 기록 규칙(노이즈 필터, 구간, 시간 계산)은 `docs/running-record-logic.md` 를 따른다.
  *
  * @param context 그래프에서 주입되는 Application Context. 권한 확인과 Service 시작에 쓴다.
- * @param runningRepository 마친 기록을 저장하는 저장소.
+ * @param runningRepository 기록을 저장하는 저장소.
  * @param timeSource 운동 시간을 재는 시계. 기기 시간이 바뀌어도 영향을 받지 않는 단조 시계를 쓴다.
  * @param clock 시작·종료 시각(기록에 남길 실제 시각)을 얻는 시계.
  */
@@ -74,6 +78,10 @@ class RunningTrackerImpl(
     private var pausedMark: TimeMark? = null
     private var pausedTotal = Duration.ZERO
 
+    // 저장하는 동안(일시 중단) 다른 작업이 실행될 수 있으므로, 저장은 하나씩 순서대로 한다.
+    // 그래야 기록을 만드는 중에 일시정지가 격쳐도 같은 기록을 두 번 만들지 않는다.
+    private val saveMutex = Mutex()
+
     override fun start() {
         scope.launch {
             val current = _state.value
@@ -88,7 +96,7 @@ class RunningTrackerImpl(
             noiseFilter.reset()
             _state.value = TrackingState.Running(
                 RunningSession(
-                    // 아직 저장하지 않은 기록이라 id 가 없다. 기록을 마치고 저장할 때 저장소가 정한다.
+                    // 아직 저장하지 않은 기록이라 id 가 없다. 아래에서 처음 저장할 때 저장소가 정한다.
                     id = 0,
                     startedAt = clock.now(),
                     endedAt = null,
@@ -101,6 +109,7 @@ class RunningTrackerImpl(
             // 화면이 꺼지거나 앱이 백그라운드로 가도 위치를 계속 받도록 포그라운드 Service 를 띄운다.
             // Service 는 기록이 끝나면(Finished) 스스로 종료한다.
             ContextCompat.startForegroundService(context, Intent(context, LocationTrackingService::class.java))
+            saveProgress()
         }
     }
 
@@ -111,6 +120,8 @@ class RunningTrackerImpl(
             stopRecording()
             pausedMark = timeSource.markNow()
             _state.value = TrackingState.Paused(current.session.withCurrentTimes())
+            // 일시정지한 채 오래 두다 앱이 종료되는 경우가 많으므로 바로 저장한다.
+            saveProgress()
         }
     }
 
@@ -122,9 +133,10 @@ class RunningTrackerImpl(
             // 재개하면 새 구간을 시작한다. 필터도 초기화해서 재개 후 첫 지점을 일시정지 전 지점과 비교하지 않게 한다.
             noiseFilter.reset()
             val session = current.session
-            _state.value = TrackingState.Running(
-                session.copy(segments = session.segments + listOf(emptyList())).withCurrentTimes(),
-            )
+            // 마지막 구간에 지점이 없으면 그 구간을 이어 쓴다. 빈 구간이 중간에 남으면 저장된 구간 번호에 빈칸이 생겨,
+            // 저장소가 새 지점을 구간 번호로 가려낼 수 없기 때문이다.
+            val segments = if (session.segments.lastOrNull()?.isEmpty() == true) session.segments else session.segments + listOf(emptyList())
+            _state.value = TrackingState.Running(session.copy(segments = segments).withCurrentTimes())
             startRecording()
         }
     }
@@ -138,29 +150,58 @@ class RunningTrackerImpl(
             }
             stopRecording()
             // 일시정지 중에 마쳤다면 그 일시정지 시간까지 반영한 뒤 시계를 정리한다.
-            val finished = session.withCurrentTimes().copy(
-                endedAt = clock.now(),
-                // 지점이 하나도 없는 구간(재개 직후 바로 종료 등)은 경로에 의미가 없으므로 뺀다.
-                segments = session.segments.filter { it.isNotEmpty() },
-            )
+            val ended = session.withCurrentTimes().copy(endedAt = clock.now())
             startedMark = null
             pausedMark = null
             pausedTotal = Duration.ZERO
             // Service 는 Finished 가 되면 종료되므로, 백그라운드에서 프로세스가 먼저 종료되지 않도록 저장을 마친 뒤 상태를 바꾼다.
-            _state.value = TrackingState.Finished(save(finished))
+            val saved = saveFinished(ended)
+            _state.value = TrackingState.Finished(
+                // 지점이 하나도 없는 구간(재개 직후 바로 종료 등)은 경로에 의미가 없으므로 뻔다.
+                saved.copy(segments = saved.segments.filter { it.isNotEmpty() }),
+            )
+        }
+    }
+
+    /**
+     * 진행 중인 기록을 지금 상태로 저장한다. 처음이면 새로 만들고, 이후에는 같은 기록을 갱신한다.
+     *
+     * 저장에 실패해도 기록은 계속해야 하므로 예외를 남기기만 한다. 다음 저장 때 다시 시도된다.
+     */
+    private suspend fun saveProgress() = saveMutex.withLock {
+        // 잠금을 기다리는 동안 상태가 바뀔 수 있으므로(앞선 저장이 정한 id 등) 여기서 다시 읽는다.
+        val session = currentSession()?.withCurrentTimes() ?: return@withLock
+        try {
+            if (session.id == 0L) {
+                setSessionId(runningRepository.create(session))
+            } else {
+                runningRepository.update(session)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to save the running record in progress", e)
         }
     }
 
     /**
      * 마친 기록을 저장하고, 저장소가 정한 id 를 넣어 돌려준다.
      *
-     * 지점이 하나도 없는 기록(시작하자마자 종료, GPS 를 한 번도 못 잡음)은 남길 것이 없으므로 저장하지 않는다.
-     * 저장에 실패해도 기록 종료는 진행해야 하므로, 예외를 남기고 저장하지 않은 기록(id 0)을 돌려준다.
+     * 지점이 하나도 없는 기록(시작하자마자 종료, GPS 를 한 번도 못 잡음)은 남길 것이 없으므로 지운다.
+     * 저장에 실패해도 기록 종료는 진행해야 하므로, 예외를 남기고 기록을 그대로 돌려준다.
      */
-    private suspend fun save(session: RunningSession): RunningSession {
-        if (session.segments.isEmpty()) return session
-        return try {
-            session.copy(id = runningRepository.create(session))
+    private suspend fun saveFinished(ended: RunningSession): RunningSession = saveMutex.withLock {
+        // 기록을 만드는 중에 종료했다면 [ended] 에는 아직 id 가 없으므로, 잠금을 얻은 뒤 상태에서 다시 읽는다.
+        val session = ended.copy(id = currentSession()?.id ?: ended.id)
+        try {
+            when {
+                session.segments.all { it.isEmpty() } -> {
+                    if (session.id != 0L) runningRepository.delete(session.id)
+                    session.copy(id = 0)
+                }
+                session.id == 0L -> session.copy(id = runningRepository.create(session))
+                else -> session.also { runningRepository.update(it) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -169,11 +210,34 @@ class RunningTrackerImpl(
         }
     }
 
+    /** 기록 중이거나 일시정지한 기록. 없으면 null. */
+    private fun currentSession(): RunningSession? = when (val current = _state.value) {
+        is TrackingState.Running -> current.session
+        is TrackingState.Paused -> current.session
+        TrackingState.Idle, is TrackingState.Finished -> null
+    }
+
+    /** 저장소가 정한 id 를 지금 기록에 넣는다. */
+    private fun setSessionId(id: Long) {
+        _state.value = when (val current = _state.value) {
+            is TrackingState.Running -> TrackingState.Running(current.session.copy(id = id))
+            is TrackingState.Paused -> TrackingState.Paused(current.session.copy(id = id))
+            TrackingState.Idle, is TrackingState.Finished -> return
+        }
+    }
+
     private fun startRecording() {
         recordingJob = scope.launch {
             launch {
                 locationRepository.locationUpdates(LOCATION_INTERVAL, MIN_LOCATION_INTERVAL).collect { point ->
                     if (noiseFilter.accept(point)) addToCurrentSegment(point)
+                }
+            }
+            // 앱이 강제 종료돼도 잃는 기록이 1분을 넘지 않도록 주기적으로 저장한다.
+            launch {
+                while (isActive) {
+                    delay(SAVE_INTERVAL)
+                    saveProgress()
                 }
             }
             // 위치가 들어오지 않는 동안에도 화면의 운동 시간이 흐르도록 주기적으로 갱신한다.
@@ -231,5 +295,8 @@ class RunningTrackerImpl(
 
         /** 기록 중 운동 시간을 갱신하는 간격. */
         val TIME_UPDATE_INTERVAL = 1.seconds
+
+        /** 기록 중 저장 간격. 강제 종료돼도 잃는 기록을 이 시간 안으로 줄인다. */
+        val SAVE_INTERVAL = 1.minutes
     }
 }
