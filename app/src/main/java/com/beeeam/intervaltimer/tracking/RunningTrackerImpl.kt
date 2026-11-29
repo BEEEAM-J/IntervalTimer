@@ -44,6 +44,7 @@ import kotlin.time.TimeSource
  * 기록을 시작하면 [LocationTrackingService] 를 띄워, 화면이 꺼져도 위치를 계속 받게 한다.
  * 기록은 화면과 상관없이 [RunningRepository] 에 자동으로 저장한다. 시작할 때 만들고, 기록하는 동안 1분마다와 일시정지할 때,
  * 마칠 때 갱신해서 앱이 강제 종료돼도 마지막 저장까지는 남게 한다.
+ * 강제 종료로 끝나지 않고 남은 기록은 다음에 만들어질 때 일시정지 상태로 되살려, 사용자가 재개하거나 종료할 수 있게 한다.
  * 기록 규칙(노이즈 필터, 구간, 시간 계산)은 `docs/running-record-logic.md` 를 따른다.
  *
  * @param context 그래프에서 주입되는 Application Context. 권한 확인과 Service 시작에 쓴다.
@@ -82,8 +83,13 @@ class RunningTrackerImpl(
     // 그래야 기록을 만드는 중에 일시정지가 격쳐도 같은 기록을 두 번 만들지 않는다.
     private val saveMutex = Mutex()
 
+    // 끝나지 않은 기록을 되살리는 작업. DB 를 읽는 동안 새 기록이 시작되면 두 기록이 섞이므로,
+    // start() 는 이 작업이 끝난 뒤에 실행한다.
+    private val restoreJob = scope.launch { restoreUnfinished() }
+
     override fun start() {
         scope.launch {
+            restoreJob.join()
             val current = _state.value
             if (current is TrackingState.Running || current is TrackingState.Paused) return@launch
             // Android 14 부터 위치 권한 없이 위치 타입 포그라운드 Service 를 시작하면 앱이 종료된다.
@@ -128,6 +134,8 @@ class RunningTrackerImpl(
     override fun resume() {
         scope.launch {
             val current = _state.value as? TrackingState.Paused ?: return@launch
+            // 되살린 기록은 Service 가 없으므로 재개할 때 띄운다. 권한이 없으면 Service 를 띄울 수 없으므로 재개하지 않는다.
+            if (!hasLocationPermission()) return@launch
             pausedMark?.let { pausedTotal += it.elapsedNow() }
             pausedMark = null
             // 재개하면 새 구간을 시작한다. 필터도 초기화해서 재개 후 첫 지점을 일시정지 전 지점과 비교하지 않게 한다.
@@ -138,6 +146,8 @@ class RunningTrackerImpl(
             val segments = if (session.segments.lastOrNull()?.isEmpty() == true) session.segments else session.segments + listOf(emptyList())
             _state.value = TrackingState.Running(session.copy(segments = segments).withCurrentTimes())
             startRecording()
+            // 이미 떠 있으면 다시 시작 요청만 받고 상태 관찰은 한 번만 한다.
+            ContextCompat.startForegroundService(context, Intent(context, LocationTrackingService::class.java))
         }
     }
 
@@ -208,6 +218,32 @@ class RunningTrackerImpl(
             Log.e(TAG, "Failed to save the running record", e)
             session
         }
+    }
+
+    /**
+     * 앱이 강제 종료돼 끝나지 않고 남은 기록을 일시정지 상태로 되살린다.
+     *
+     * 앱이 꺼져 있던 시간은 운동하지 않은 시간이므로 일시정지 시간으로 친다. 운동 시간은 마지막으로 저장한 값이다.
+     * 단조 시계는 프로세스가 끝나면 사라지므로, 시작 시각과 지금 시각(실제 시각)으로 일시정지 시간을 구해 시계를 다시 맞춘다.
+     */
+    private suspend fun restoreUnfinished() {
+        val session = try {
+            runningRepository.unfinishedSession()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read the unfinished running record", e)
+            null
+        } ?: return
+        if (_state.value != TrackingState.Idle) return
+
+        val paused = ((clock.now() - session.startedAt) - session.duration).coerceAtLeast(session.pausedDuration)
+        val now = timeSource.markNow()
+        // 시작 후 흐른 시간(운동 + 일시정지)이 지금에 맞도록 시작 시점을 되돌리고, 지금부터 일시정지 중으로 둔다.
+        startedMark = now - (session.duration + paused)
+        pausedTotal = paused
+        pausedMark = now
+        _state.value = TrackingState.Paused(session.withCurrentTimes())
     }
 
     /** 기록 중이거나 일시정지한 기록. 없으면 null. */

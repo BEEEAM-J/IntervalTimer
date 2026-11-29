@@ -63,7 +63,8 @@ class LocationTrackingService : Service() {
             }
         }
 
-        // 프로세스가 강제 종료되면 기록도 사라지므로(복구 정책: 기록 폐기, #14), 시스템이 Service 를 다시 시작하지 않게 한다.
+        // 시스템이 Service 를 다시 시작하지 않게 한다. 백그라운드에서 다시 시작돼도 앱 사용 중 위치 권한으로는 위치를 받을 수 없기 때문이다.
+        // 강제 종료로 남은 기록은 앱을 다시 열 때 RunningTracker 가 일시정지 상태로 되살린다. (#28)
         return START_NOT_STICKY
     }
 
