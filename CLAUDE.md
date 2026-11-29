@@ -39,7 +39,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 
 ### 저장된 기록 확인
 - Android Studio의 **App Inspection → Database Inspector**에서 `running.db`(러닝), `interval.db`(인터벌)를 엽니다.
-- Room은 DB를 처음 쓸 때 열기 때문에, 앱이 DB에 접근하기 전에는 `(closed)`로 표시되고 조회할 수 없습니다. 러닝은 기록을 마친 직후(자동 저장 후), 인터벌은 운동을 시작한 뒤 앱 프로세스가 살아 있을 때 확인하고, **Keep database connections open**(자물쇠 아이콘)을 켜 둡니다.
+- Room은 DB를 처음 쓸 때 열기 때문에, 앱이 DB에 접근하기 전에는 `(closed)`로 표시되고 조회할 수 없습니다. 러닝은 러닝 탭을 연 뒤(끝나지 않은 기록을 확인하며 DB 를 엽니다), 인터벌은 운동을 시작한 뒤 앱 프로세스가 살아 있을 때 확인하고, **Keep database connections open**(자물쇠 아이콘)을 켜 둡니다.
 
 ## 프로젝트 구조
 패키지 루트는 `com.beeeam` 입니다.
@@ -48,8 +48,8 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
   - `di/AppGraph.kt`: 플랫폼 무관 공통 그래프. `Circuit` 인스턴스를 제공 (KMP 전환 대비로 Android 타입에 의존하지 않음)
   - `di/AndroidAppGraph.kt`: 실제 `@DependencyGraph`. `Application`을 `Context`로 바인딩하고, Service 멤버 주입(`inject()`)을 제공
   - `tracking/`: 러닝 위치 기록. 동작은 `docs/running-record-logic.md` 참고
-    - `RunningTrackerImpl`: `RunningTracker` 구현체(`@SingleIn(AppScope::class)`). 위치 수집, 노이즈 필터, 구간·시간 관리. 기록을 마치면 `RunningRepository`로 자동 저장
-    - `LocationTrackingService`: 기록 중 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="location"`). 기록이 끝나면 스스로 종료
+    - `RunningTrackerImpl`: `RunningTracker` 구현체(`@SingleIn(AppScope::class)`). 위치 수집, 노이즈 필터, 구간·시간 관리. 기록을 시작·일시정지·종료할 때와 기록 중 1분마다 `RunningRepository`로 자동 저장하고, 강제 종료로 남은 기록은 다시 만들어질 때 일시정지 상태로 되살림
+    - `LocationTrackingService`: 기록 중 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="location"`). 기록이 끝나면 스스로 종료. `START_NOT_STICKY`라 강제 종료 후 시스템이 다시 시작하지 않으며, 되살린 기록을 재개할 때 다시 뛸니다
     - `TrackingNotification`: 기록 중 알림(거리, 경과 시간)
     - Service 는 생성자 주입을 쓸 수 없으므로 `onCreate()` 첫 줄에서 `appGraph.inject(this)`로 `@Inject` 필드를 채웁니다.
 - `:feature` (`com.beeeam.feature`): 화면 단위 Circuit Screen / Presenter / Ui
@@ -73,7 +73,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
   - `location/`: `LocationRepositoryImpl` (`FusedLocationProviderClient`로 현재 위치 조회와 연속 위치 업데이트). 위치 권한도 이 모듈의 manifest에 선언합니다.
   - `db/`: Room 기록 저장. 운동 종류별로 DB를 따로 둡니다. (러닝 `RunningDatabase`(`running.db`), 인터벌 `IntervalDatabase`(`interval.db`))
     - `RunningDatabase` + `RunningDatabaseProviders`(`@BindingContainer`로 DB 싱글톤과 DAO를 그래프에 제공), `RunningSessionDao`, `RunningSessionEntity`·`LocationPointEntity`
-    - `RunningRepositoryImpl`: 도메인 모델 ↔ 엔티티 변환. 목록(`summaries()`)은 경로 없이, 상세(`session(id)`)는 경로까지 읽습니다.
+    - `RunningRepositoryImpl`: 도메인 모델 ↔ 엔티티 변환. 목록(`summaries()`, 마친 기록만)은 경로 없이, 상세(`session(id)`)는 경로까지 읽습니다. 갱신(`update()`)할 때는 마지막으로 저장된 지점 뒤의 지점만 추가합니다. (DB 버전 2)
     - `IntervalDatabase` + `IntervalDatabaseProviders`, `IntervalSessionDao`, `IntervalSessionEntity`, `IntervalRepositoryImpl`. DB를 열 때(`onOpen`) 강제 종료로 진행 중으로 남은 기록을 마지막 저장 시각으로 마무리합니다.
     - 테이블을 바꾸면 DB `version`을 올리고 마이그레이션을 추가합니다.
   - 패키지가 커지면 별도 모듈로 분리합니다. 구현체는 `@ContributesBinding`으로만 연결되므로 feature·domain 코드는 바뀌지 않습니다.
@@ -85,7 +85,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 ## 참고 문서
 로직의 동작과 설계 이유를 정리한 문서입니다. 해당 로직을 쓰거나 수정하는 작업을 시작하기 전에 먼저 읽습니다.
 
-- `docs/running-record-logic.md`: 러닝 기록 로직. 구간(일시정지) 처리, 거리·페이스 계산, GPS 노이즈 필터와 기준값, 기록 상태와 `RunningTracker`, 포그라운드 Service와 복구 정책, 기록 저장(테이블 구조, 자동 저장)
+- `docs/running-record-logic.md`: 러닝 기록 로직. 구간(일시정지) 처리, 거리·페이스 계산, GPS 노이즈 필터와 기준값, 기록 상태와 `RunningTracker`, 포그라운드 Service와 복구 정책, 기록 저장(테이블 구조, 기록 중 자동 저장, 강제 종료 후 복구, DB 버전 이력)
 - `docs/interval-record-logic.md`: 인터벌 기록 로직. 마친 세트 기준, 저장 시점, 테이블 구조, 강제 종료로 남은 기록 정리, 다른 탭에 있을 때의 한계
 
 문서에 정리된 로직을 바꾸면 문서도 함께 갱신합니다. 문서 갱신은 로직을 바꾼 커밋에 함께 넣습니다.
