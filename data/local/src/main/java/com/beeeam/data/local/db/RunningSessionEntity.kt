@@ -18,7 +18,8 @@ import androidx.room.Relation
 data class RunningSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "started_at") val startedAtEpochMillis: Long,
-    @ColumnInfo(name = "ended_at") val endedAtEpochMillis: Long,
+    // 기록하는 동안 저장하므로, 끝나지 않은 기록은 비어 있다.
+    @ColumnInfo(name = "ended_at") val endedAtEpochMillis: Long?,
     @ColumnInfo(name = "duration_millis") val durationMillis: Long,
     @ColumnInfo(name = "paused_duration_millis") val pausedDurationMillis: Long,
     @ColumnInfo(name = "distance_meters") val distanceMeters: Double,
