@@ -41,11 +41,13 @@ fun MainUi(state: MainScreen.State, modifier: Modifier = Modifier) {
     ) { innerPadding ->
         CompositionLocalProvider(LocalBottomBarVisibility provides setBottomBarVisible) {
             retainedStateHolder.RetainedStateProvider(key = state.selectedTab.name) {
+                // 탭 화면의 이동 요청은 메인 화면으로 올려 루트 백스택에 쌓는다. 그래서 상세 화면은 탭과 바텀바 위를 덮는다.
                 CircuitContent(
                     screen = state.selectedTab.screen,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
+                    onNavEvent = { state.eventSink(MainScreen.Event.ChildNav(it)) },
                 )
             }
         }

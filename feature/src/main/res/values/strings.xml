@@ -69,4 +69,14 @@
     <string name="record_distance_value">%1$.2f km</string>
     <string name="record_pace_value">%1$d\'%2$02d\"</string>
     <string name="record_pace_empty">-\'--\"</string>
+
+    <string name="history_empty_title">아직 러닝 기록이 없어요</string>
+    <string name="history_empty_description">러닝 측정 탭에서 기록을 마치면 여기에 쌓여요.</string>
+    <string name="history_back">뒤로</string>
+    <string name="history_delete">기록 삭제</string>
+    <string name="history_delete_title">기록을 삭제할까요?</string>
+    <string name="history_delete_message">삭제한 기록과 경로는 되돌릴 수 없어요.</string>
+    <string name="history_delete_confirm">삭제</string>
+    <string name="history_delete_cancel">취소</string>
+    <string name="history_stat_paused">일시정지 시간</string>
 </resources>

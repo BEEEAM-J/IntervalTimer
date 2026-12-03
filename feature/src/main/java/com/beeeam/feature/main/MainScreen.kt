@@ -23,6 +23,7 @@ import com.beeeam.feature.R
 import com.beeeam.feature.history.RunningHistoryScreen
 import com.beeeam.feature.record.RunningRecordScreen
 import com.beeeam.feature.timer.IntervalTimerScreen
+import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.CircuitContent
 import com.slack.circuit.retained.rememberRetainedStateHolder
 import com.slack.circuit.runtime.CircuitUiEvent
@@ -44,6 +45,9 @@ data object MainScreen : ParcelableScreen {
 
     sealed interface Event : CircuitUiEvent {
         data class TabSelected(val tab: MainTab) : Event
+
+        /** 탭 화면이 다른 화면으로 이동하려는 요청. 탭 화면에는 navigator 가 없으므로 메인 화면이 대신 처리한다. */
+        data class ChildNav(val navEvent: NavEvent) : Event
     }
 }
 

@@ -27,7 +27,9 @@ import com.beeeam.feature.util.AccentOrange
 import com.beeeam.feature.util.SetupBackground
 import com.beeeam.feature.util.SetupTextPrimary
 import com.beeeam.feature.util.SetupTextSecondary
-import kotlin.time.Duration
+import com.beeeam.feature.util.distanceText
+import com.beeeam.feature.util.paceText
+import com.beeeam.feature.util.toElapsedText
 
 /**
  * 러닝 기록을 조작하고 진행 상황을 보여 주는 지도 아래쪽 패널.
@@ -80,7 +82,7 @@ private fun Stats(session: RunningSession) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Stat(
                 label = stringResource(R.string.record_stat_distance),
-                value = stringResource(R.string.record_distance_value, stats.distanceMeters / 1000),
+                value = distanceText(stats.distanceMeters),
                 modifier = Modifier.weight(1f),
             )
             Stat(
@@ -167,23 +169,6 @@ private fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifie
     ) {
         Text(text = text, color = SetupTextPrimary, fontWeight = FontWeight.SemiBold)
     }
-}
-
-/** 페이스(1km 당 시간)를 `5'30"` 형식으로. 거리가 짧아 계산하지 않았으면 `-'--"`. */
-@Composable
-private fun paceText(pace: Duration?): String {
-    if (pace == null) return stringResource(R.string.record_pace_empty)
-    val totalSeconds = pace.inWholeSeconds
-    return stringResource(R.string.record_pace_value, (totalSeconds / 60).toInt(), (totalSeconds % 60).toInt())
-}
-
-/**
- * 운동 시간을 `12:34` 또는 `1:02:03` 형식으로.
- *
- * 타이머의 `toClockText()` 는 남은 시간을 보여 주려고 올림하지만, 지난 시간은 내림해야 해서 따로 둔다.
- */
-private fun Duration.toElapsedText(): String = toComponents { hours, minutes, seconds, _ ->
-    if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%02d:%02d".format(minutes, seconds)
 }
 
 private fun TrackingState.sessionOrNull(): RunningSession? = when (this) {
