@@ -67,7 +67,10 @@ fun RunningHistoryUi(state: State, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(records, key = { it.id }) { record ->
-                        RunningRecordItem(record = record)
+                        RunningRecordItem(
+                            record = record,
+                            onClick = { state.eventSink(Event.RecordClicked(record.id)) },
+                        )
                     }
                 }
             }

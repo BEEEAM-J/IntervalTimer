@@ -30,10 +30,11 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** 러닝 기록 목록의 한 항목. 시작 시각, 거리, 운동 시간, 평균 페이스를 보여 준다. */
+/** 러닝 기록 목록의 한 항목. 시작 시각, 거리, 운동 시간, 평균 페이스를 보여 주고, 누르면 상세 화면을 연다. */
 @Composable
-internal fun RunningRecordItem(record: RunningSummary, modifier: Modifier = Modifier) {
+internal fun RunningRecordItem(record: RunningSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
+        onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = Color.White,
         shadowElevation = 1.dp,
@@ -92,6 +93,7 @@ private fun RunningRecordItemPreview() {
             pausedDuration = 15.seconds,
             distanceMeters = 362.9,
         ),
+        onClick = {},
         modifier = Modifier.padding(16.dp),
     )
 }

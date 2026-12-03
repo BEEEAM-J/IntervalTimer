@@ -11,17 +11,24 @@ import com.beeeam.domain.model.RunningSummary
 import com.beeeam.domain.repository.RunningRepository
 import com.beeeam.feature.history.RunningHistoryScreen.Event
 import com.beeeam.feature.history.RunningHistoryScreen.State
+import com.beeeam.feature.history.detail.RunningRecordDetailScreen
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.rememberRetained
+import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
-import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-@CircuitInject(RunningHistoryScreen::class, AppScope::class)
-@Inject
+/**
+ * @param navigator 상세 화면을 열 때 쓴다. 탭 화면이라 이동 요청은 메인 화면을 거쳐 루트 백스택에 쌓인다.
+ */
+@AssistedInject
 class RunningHistoryPresenter(
+    @Assisted private val navigator: Navigator,
     private val runningRepository: RunningRepository,
 ) : Presenter<State> {
 
@@ -52,7 +59,14 @@ class RunningHistoryPresenter(
                         }
                     }
                 }
+                is Event.RecordClicked -> navigator.goTo(RunningRecordDetailScreen(event.id))
             }
         }
+    }
+
+    @CircuitInject(RunningHistoryScreen::class, AppScope::class)
+    @AssistedFactory
+    fun interface Factory {
+        fun create(navigator: Navigator): RunningHistoryPresenter
     }
 }

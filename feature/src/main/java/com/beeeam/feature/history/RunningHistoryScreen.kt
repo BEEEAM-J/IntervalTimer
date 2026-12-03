@@ -23,5 +23,8 @@ data object RunningHistoryScreen : ParcelableScreen {
     sealed interface Event : CircuitUiEvent {
         /** 목록을 아래로 당겨 DB 에서 다시 읽는다. */
         data object Refresh : Event
+
+        /** 기록을 눌러 상세 화면을 연다. */
+        data class RecordClicked(val id: Long) : Event
     }
 }
