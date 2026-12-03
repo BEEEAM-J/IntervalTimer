@@ -1,22 +1,27 @@
 package com.beeeam.feature.history
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.beeeam.feature.PlaceholderUi
-import com.beeeam.feature.R
-import com.slack.circuit.codegen.annotations.CircuitInject
+import com.beeeam.domain.model.RunningSummary
+import com.slack.circuit.runtime.CircuitUiEvent
+import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.screen.ParcelableScreen
-import com.slack.circuit.runtime.screen.StaticScreen
-import dev.zacsweers.metro.AppScope
 import kotlinx.parcelize.Parcelize
 
-/** 러닝 기록 관리 화면. (구현 예정) */
+/** 저장된 러닝 기록 목록 화면. */
 @Parcelize
-data object RunningHistoryScreen : ParcelableScreen, StaticScreen
+data object RunningHistoryScreen : ParcelableScreen {
 
-@CircuitInject(RunningHistoryScreen::class, AppScope::class)
-@Composable
-fun RunningHistoryUi(modifier: Modifier = Modifier) {
-    PlaceholderUi(title = stringResource(R.string.tab_history), modifier = modifier)
+    /**
+     * @property records 마친 러닝 기록의 요약(최신순). 처음 불러오는 중이면 null.
+     * @property isRefreshing 당겨서 새로고침해 DB 를 다시 읽는 중인지 여부.
+     */
+    data class State(
+        val records: List<RunningSummary>?,
+        val isRefreshing: Boolean,
+        val eventSink: (Event) -> Unit,
+    ) : CircuitUiState
+
+    sealed interface Event : CircuitUiEvent {
+        /** 목록을 아래로 당겨 DB 에서 다시 읽는다. */
+        data object Refresh : Event
+    }
 }

@@ -1,13 +1,19 @@
 package com.beeeam.feature.util
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.beeeam.feature.R
+import java.text.SimpleDateFormat
+import java.util.Date
 import kotlin.time.Duration
+import kotlin.time.Instant
 
 internal fun twoDigits(value: Int): String = "%02d".format(value)
 
@@ -32,6 +38,18 @@ internal fun Duration.toElapsedText(): String = toComponents { hours, minutes, s
 /** 거리(미터)를 `3.25 km` 형식으로. */
 @Composable
 internal fun distanceText(meters: Double): String = stringResource(R.string.record_distance_value, meters / 1000)
+
+/**
+ * 시각을 기기 언어에 맞는 날짜·시각으로. (한국어: `11월 24일 (월) 오후 6:35`)
+ *
+ * minSdk 24 는 `java.time` 을 바로 쓸 수 없어서 `SimpleDateFormat` 으로 만든다.
+ */
+@Composable
+internal fun dateTimeText(instant: Instant): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val format = remember(locale) { SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMdEEEjmm"), locale) }
+    return remember(instant, format) { format.format(Date(instant.toEpochMilliseconds())) }
+}
 
 /** 페이스(1km 당 시간)를 `5'30"` 형식으로. 거리가 짧아 계산하지 않았으면 `-'--"`. */
 @Composable

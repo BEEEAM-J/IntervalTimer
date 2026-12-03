@@ -69,4 +69,7 @@
     <string name="record_distance_value">%1$.2f km</string>
     <string name="record_pace_value">%1$d\'%2$02d\"</string>
     <string name="record_pace_empty">-\'--\"</string>
+
+    <string name="history_empty_title">아직 러닝 기록이 없어요</string>
+    <string name="history_empty_description">러닝 측정 탭에서 기록을 마치면 여기에 쌓여요.</string>
 </resources>
