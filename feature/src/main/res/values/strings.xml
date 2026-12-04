@@ -76,6 +76,11 @@
     <string name="history_interval_empty_description">인터벌 타이머 탭에서 운동을 시작하면 여기에 쌓여요.</string>
     <string name="history_kind_running">러닝</string>
     <string name="history_kind_interval">인터벌</string>
+    <string name="history_interval_completed">완료</string>
+    <string name="history_interval_stopped">중단</string>
+    <string name="history_interval_sets">%1$d / %2$d 세트</string>
+    <string name="history_interval_config">운동 %1$s · 휴식 %2$s</string>
+    <string name="history_interval_config_no_rest">운동 %1$s · 휴식 없음</string>
     <string name="history_back">뒤로</string>
     <string name="history_delete">기록 삭제</string>
     <string name="history_delete_title">기록을 삭제할까요?</string>

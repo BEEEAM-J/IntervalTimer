@@ -1,5 +1,6 @@
 package com.beeeam.feature.history
 
+import com.beeeam.domain.model.IntervalSession
 import com.beeeam.domain.model.RunningSummary
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
@@ -13,11 +14,13 @@ data object HistoryScreen : ParcelableScreen {
     /**
      * @property kind 지금 보고 있는 기록 종류.
      * @property runningRecords 마친 러닝 기록의 요약(최신순). 처음 불러오는 중이면 null.
+     * @property intervalRecords 마친 인터벌 기록(최신순). 처음 불러오는 중이면 null.
      * @property isRefreshing 당겨서 새로고침해 DB 를 다시 읽는 중인지 여부.
      */
     data class State(
         val kind: HistoryKind,
         val runningRecords: List<RunningSummary>?,
+        val intervalRecords: List<IntervalSession>?,
         val isRefreshing: Boolean,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState

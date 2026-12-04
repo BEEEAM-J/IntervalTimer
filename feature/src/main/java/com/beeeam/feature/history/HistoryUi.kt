@@ -70,10 +70,7 @@ fun HistoryUi(state: State, modifier: Modifier = Modifier) {
                     records = state.runningRecords,
                     onRecordClick = { state.eventSink(Event.RunningRecordClicked(it)) },
                 )
-                HistoryKind.INTERVAL -> HistoryEmptyContent(
-                    title = stringResource(R.string.history_interval_empty_title),
-                    description = stringResource(R.string.history_interval_empty_description),
-                )
+                HistoryKind.INTERVAL -> IntervalHistoryContent(records = state.intervalRecords)
             }
         }
     }
