@@ -6,12 +6,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,9 +37,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** 인터벌 기록 목록의 한 항목. 시작 시각, 완료·중단 여부, 마친 세트, 설정, 운동 시간을 보여 준다. */
+/** 인터벌 기록 목록의 한 항목. 시작 시각, 완료·중단 여부, 마친 세트, 설정, 운동 시간을 보여 주고, 삭제 아이콘이 있다. */
 @Composable
-internal fun IntervalRecordItem(record: IntervalSession, modifier: Modifier = Modifier) {
+internal fun IntervalRecordItem(record: IntervalSession, onDeleteClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = Color.White,
@@ -77,6 +80,13 @@ internal fun IntervalRecordItem(record: IntervalSession, modifier: Modifier = Mo
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                }
+                IconButton(onClick = onDeleteClick, modifier = Modifier.padding(start = 4.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_delete),
+                        contentDescription = stringResource(R.string.history_delete),
+                        tint = SetupTextSecondary,
                     )
                 }
             }
@@ -125,6 +135,7 @@ private fun IntervalRecordItemCompletedPreview() {
             completedSets = 3,
             duration = 25.seconds,
         ),
+        onDeleteClick = {},
         modifier = Modifier.padding(16.dp),
     )
 }
@@ -141,6 +152,7 @@ private fun IntervalRecordItemStoppedPreview() {
             completedSets = 0,
             duration = 12.seconds,
         ),
+        onDeleteClick = {},
         modifier = Modifier.padding(16.dp),
     )
 }

@@ -16,12 +16,14 @@ data object HistoryScreen : ParcelableScreen {
      * @property runningRecords 마친 러닝 기록의 요약(최신순). 처음 불러오는 중이면 null.
      * @property intervalRecords 마친 인터벌 기록(최신순). 처음 불러오는 중이면 null.
      * @property isRefreshing 당겨서 새로고침해 DB 를 다시 읽는 중인지 여부.
+     * @property pendingDeleteIntervalId 삭제 확인 창을 띄운 인터벌 기록의 id. 창이 없으면 null.
      */
     data class State(
         val kind: HistoryKind,
         val runningRecords: List<RunningSummary>?,
         val intervalRecords: List<IntervalSession>?,
         val isRefreshing: Boolean,
+        val pendingDeleteIntervalId: Long?,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -34,6 +36,15 @@ data object HistoryScreen : ParcelableScreen {
 
         /** 러닝 기록을 눌러 상세 화면을 연다. */
         data class RunningRecordClicked(val id: Long) : Event
+
+        /** 인터벌 기록의 삭제 아이콘을 눌러 확인 창을 띄운다. */
+        data class IntervalDeleteClicked(val id: Long) : Event
+
+        /** 확인 창에서 삭제를 눌러 기록을 지운다. */
+        data object IntervalDeleteConfirmed : Event
+
+        /** 확인 창을 닫는다. */
+        data object IntervalDeleteDismissed : Event
     }
 }
 

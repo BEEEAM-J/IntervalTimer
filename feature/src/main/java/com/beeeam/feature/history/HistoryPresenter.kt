@@ -22,8 +22,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * @param navigator 상세 화면을 열 때 쓴다. 탭 화면이라 이동 요청은 메인 화면을 거쳐 루트 백스택에 쌓인다.
@@ -43,6 +45,7 @@ class HistoryPresenter(
         var runningRecords by rememberRetained { mutableStateOf<List<RunningSummary>?>(null) }
         var intervalRecords by rememberRetained { mutableStateOf<List<IntervalSession>?>(null) }
         var isRefreshing by rememberRetained { mutableStateOf(false) }
+        var pendingDeleteIntervalId by rememberRetained { mutableStateOf<Long?>(null) }
         val scope = rememberCoroutineScope()
 
         // 저장하거나 지우면 새 목록이 다시 오므로 평소에는 이것만으로 최신 상태다. 러닝은 경로 없이 요약만 읽는다.
@@ -60,6 +63,7 @@ class HistoryPresenter(
             runningRecords = runningRecords,
             intervalRecords = intervalRecords,
             isRefreshing = isRefreshing,
+            pendingDeleteIntervalId = pendingDeleteIntervalId,
         ) { event ->
             when (event) {
                 is Event.KindSelected -> kind = event.kind
@@ -80,6 +84,16 @@ class HistoryPresenter(
                     }
                 }
                 is Event.RunningRecordClicked -> navigator.goTo(RunningRecordDetailScreen(event.id))
+                is Event.IntervalDeleteClicked -> pendingDeleteIntervalId = event.id
+                Event.IntervalDeleteDismissed -> pendingDeleteIntervalId = null
+                Event.IntervalDeleteConfirmed -> {
+                    val id = pendingDeleteIntervalId ?: return@State
+                    pendingDeleteIntervalId = null
+                    // 목록은 DB 가 바뀌면 스스로 갱신된다. 짧은 DB 쓰기라 지우는 중에 탭을 옮겨도 끝까지 실행한다.
+                    scope.launch {
+                        withContext(NonCancellable) { intervalRepository.delete(id) }
+                    }
+                }
             }
         }
     }

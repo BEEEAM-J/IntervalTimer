@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -70,9 +72,30 @@ fun HistoryUi(state: State, modifier: Modifier = Modifier) {
                     records = state.runningRecords,
                     onRecordClick = { state.eventSink(Event.RunningRecordClicked(it)) },
                 )
-                HistoryKind.INTERVAL -> IntervalHistoryContent(records = state.intervalRecords)
+                HistoryKind.INTERVAL -> IntervalHistoryContent(
+                    records = state.intervalRecords,
+                    onDeleteClick = { state.eventSink(Event.IntervalDeleteClicked(it)) },
+                )
             }
         }
+    }
+
+    if (state.pendingDeleteIntervalId != null) {
+        AlertDialog(
+            onDismissRequest = { state.eventSink(Event.IntervalDeleteDismissed) },
+            title = { Text(stringResource(R.string.history_delete_title)) },
+            text = { Text(stringResource(R.string.history_interval_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = { state.eventSink(Event.IntervalDeleteConfirmed) }) {
+                    Text(stringResource(R.string.history_delete_confirm), color = AccentOrange)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { state.eventSink(Event.IntervalDeleteDismissed) }) {
+                    Text(stringResource(R.string.history_delete_cancel), color = SetupTextSecondary)
+                }
+            },
+        )
     }
 }
 

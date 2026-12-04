@@ -17,9 +17,10 @@ import com.beeeam.feature.history.component.IntervalRecordItem
  * 인터벌 기록 목록.
  *
  * @param records 마친 인터벌 기록. 처음 불러오는 중이면 null 이고, 이때는 빈 안내가 깜빡이지 않도록 아무것도 그리지 않는다.
+ * @param onDeleteClick 기록의 삭제 아이콘을 눌렀을 때. 기록 id 를 넘긴다.
  */
 @Composable
-internal fun IntervalHistoryContent(records: List<IntervalSession>?) {
+internal fun IntervalHistoryContent(records: List<IntervalSession>?, onDeleteClick: (Long) -> Unit) {
     when {
         records == null -> Unit
         records.isEmpty() -> HistoryEmptyContent(
@@ -32,7 +33,7 @@ internal fun IntervalHistoryContent(records: List<IntervalSession>?) {
             modifier = Modifier.fillMaxSize(),
         ) {
             items(records, key = { it.id }) { record ->
-                IntervalRecordItem(record = record)
+                IntervalRecordItem(record = record, onDeleteClick = { onDeleteClick(record.id) })
             }
         }
     }
