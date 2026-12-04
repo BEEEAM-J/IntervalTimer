@@ -12,12 +12,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.beeeam.feature.R
 import com.beeeam.feature.history.HistoryScreen.Event
 import com.beeeam.feature.history.HistoryScreen.State
+import com.beeeam.feature.history.component.DeleteFailureSnackbarEffect
 import com.beeeam.feature.util.AccentOrange
 import com.beeeam.feature.util.AccentOrangeContainer
 import com.beeeam.feature.util.SetupBackground
@@ -41,11 +45,44 @@ import dev.zacsweers.metro.AppScope
 @CircuitInject(HistoryScreen::class, AppScope::class)
 @Composable
 fun HistoryUi(state: State, modifier: Modifier = Modifier) {
-    Column(
+    val snackbarHostState = remember { SnackbarHostState() }
+    DeleteFailureSnackbarEffect(
+        isDeleteFailed = state.isDeleteFailed,
+        snackbarHostState = snackbarHostState,
+        onShown = { state.eventSink(Event.DeleteFailureShown) },
+    )
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(SetupBackground),
     ) {
+        Content(state)
+        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
+    }
+
+    if (state.pendingDeleteIntervalId != null) {
+        AlertDialog(
+            onDismissRequest = { state.eventSink(Event.IntervalDeleteDismissed) },
+            title = { Text(stringResource(R.string.history_delete_title)) },
+            text = { Text(stringResource(R.string.history_interval_delete_message)) },
+            confirmButton = {
+                TextButton(onClick = { state.eventSink(Event.IntervalDeleteConfirmed) }) {
+                    Text(stringResource(R.string.history_delete_confirm), color = AccentOrange)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { state.eventSink(Event.IntervalDeleteDismissed) }) {
+                    Text(stringResource(R.string.history_delete_cancel), color = SetupTextSecondary)
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Content(state: State) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.tab_history),
             color = SetupTextPrimary,
@@ -78,24 +115,6 @@ fun HistoryUi(state: State, modifier: Modifier = Modifier) {
                 )
             }
         }
-    }
-
-    if (state.pendingDeleteIntervalId != null) {
-        AlertDialog(
-            onDismissRequest = { state.eventSink(Event.IntervalDeleteDismissed) },
-            title = { Text(stringResource(R.string.history_delete_title)) },
-            text = { Text(stringResource(R.string.history_interval_delete_message)) },
-            confirmButton = {
-                TextButton(onClick = { state.eventSink(Event.IntervalDeleteConfirmed) }) {
-                    Text(stringResource(R.string.history_delete_confirm), color = AccentOrange)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { state.eventSink(Event.IntervalDeleteDismissed) }) {
-                    Text(stringResource(R.string.history_delete_cancel), color = SetupTextSecondary)
-                }
-            },
-        )
     }
 }
 

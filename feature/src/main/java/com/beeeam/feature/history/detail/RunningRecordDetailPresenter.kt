@@ -18,6 +18,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -40,9 +41,14 @@ class RunningRecordDetailPresenter(
             if (session == null) navigator.pop() else value = session
         }
         var isDeleteDialogVisible by rememberRetained { mutableStateOf(false) }
+        var isDeleteFailed by rememberRetained { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
-        return State(record = record, isDeleteDialogVisible = isDeleteDialogVisible) { event ->
+        return State(
+            record = record,
+            isDeleteDialogVisible = isDeleteDialogVisible,
+            isDeleteFailed = isDeleteFailed,
+        ) { event ->
             when (event) {
                 Event.Back -> navigator.pop()
                 Event.DeleteClicked -> isDeleteDialogVisible = true
@@ -50,11 +56,20 @@ class RunningRecordDetailPresenter(
                 Event.DeleteConfirmed -> {
                     isDeleteDialogVisible = false
                     // 지운 뒤 목록으로 돌아간다. 목록은 DB 가 바뀌면 스스로 갱신된다.
+                    // 지우지 못하면 앱이 죽지 않게 예외를 잡고, 이 화면에 남아 안내한다. 휴지통을 다시 눌러 재시도할 수 있다.
                     scope.launch {
-                        runningRepository.delete(screen.id)
+                        try {
+                            runningRepository.delete(screen.id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            isDeleteFailed = true
+                            return@launch
+                        }
                         navigator.pop()
                     }
                 }
+                Event.DeleteFailureShown -> isDeleteFailed = false
             }
         }
     }

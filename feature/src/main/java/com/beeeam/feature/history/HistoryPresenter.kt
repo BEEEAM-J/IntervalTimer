@@ -22,6 +22,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ class HistoryPresenter(
         var intervalRecords by rememberRetained { mutableStateOf<List<IntervalSession>?>(null) }
         var isRefreshing by rememberRetained { mutableStateOf(false) }
         var pendingDeleteIntervalId by rememberRetained { mutableStateOf<Long?>(null) }
+        var isDeleteFailed by rememberRetained { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
         // 저장하거나 지우면 새 목록이 다시 오므로 평소에는 이것만으로 최신 상태다. 러닝은 경로 없이 요약만 읽는다.
@@ -64,6 +66,7 @@ class HistoryPresenter(
             intervalRecords = intervalRecords,
             isRefreshing = isRefreshing,
             pendingDeleteIntervalId = pendingDeleteIntervalId,
+            isDeleteFailed = isDeleteFailed,
         ) { event ->
             when (event) {
                 is Event.KindSelected -> kind = event.kind
@@ -90,10 +93,18 @@ class HistoryPresenter(
                     val id = pendingDeleteIntervalId ?: return@State
                     pendingDeleteIntervalId = null
                     // 목록은 DB 가 바뀌면 스스로 갱신된다. 짧은 DB 쓰기라 지우는 중에 탭을 옮겨도 끝까지 실행한다.
+                    // 지우지 못하면 앱이 죽지 않게 예외를 잡고 안내한다. 기록은 목록에 남아 다시 지울 수 있다.
                     scope.launch {
-                        withContext(NonCancellable) { intervalRepository.delete(id) }
+                        try {
+                            withContext(NonCancellable) { intervalRepository.delete(id) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            isDeleteFailed = true
+                        }
                     }
                 }
+                Event.DeleteFailureShown -> isDeleteFailed = false
             }
         }
     }
