@@ -2,6 +2,7 @@ package com.beeeam.feature.history.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +13,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +33,7 @@ import com.beeeam.domain.model.RunningSession
 import com.beeeam.feature.R
 import com.beeeam.feature.history.detail.RunningRecordDetailScreen.Event
 import com.beeeam.feature.history.detail.RunningRecordDetailScreen.State
+import com.beeeam.feature.history.component.DeleteFailureSnackbarEffect
 import com.beeeam.feature.util.AccentOrange
 import com.beeeam.feature.util.SetupBackground
 import com.beeeam.feature.util.SetupTextPrimary
@@ -44,25 +49,20 @@ import dev.zacsweers.metro.AppScope
 @CircuitInject(RunningRecordDetailScreen::class, AppScope::class)
 @Composable
 fun RunningRecordDetailUi(state: State, modifier: Modifier = Modifier) {
-    Column(
+    val snackbarHostState = remember { SnackbarHostState() }
+    DeleteFailureSnackbarEffect(
+        isDeleteFailed = state.isDeleteFailed,
+        snackbarHostState = snackbarHostState,
+        onShown = { state.eventSink(Event.DeleteFailureShown) },
+    )
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(SetupBackground)
             .systemBarsPadding(),
     ) {
-        TopBar(
-            title = state.record?.let { dateTimeText(it.startedAt) }.orEmpty(),
-            onBack = { state.eventSink(Event.Back) },
-            onDelete = { state.eventSink(Event.DeleteClicked) },
-        )
-        val record = state.record ?: return@Column
-        RouteMap(
-            segments = record.segments,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        )
-        Stats(record = record, modifier = Modifier.padding(16.dp))
+        Content(state)
+        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (state.isDeleteDialogVisible) {
@@ -81,6 +81,25 @@ fun RunningRecordDetailUi(state: State, modifier: Modifier = Modifier) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun Content(state: State) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopBar(
+            title = state.record?.let { dateTimeText(it.startedAt) }.orEmpty(),
+            onBack = { state.eventSink(Event.Back) },
+            onDelete = { state.eventSink(Event.DeleteClicked) },
+        )
+        val record = state.record ?: return@Column
+        RouteMap(
+            segments = record.segments,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        )
+        Stats(record = record, modifier = Modifier.padding(16.dp))
     }
 }
 

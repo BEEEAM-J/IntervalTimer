@@ -17,6 +17,7 @@ data object HistoryScreen : ParcelableScreen {
      * @property intervalRecords 마친 인터벌 기록(최신순). 처음 불러오는 중이면 null.
      * @property isRefreshing 당겨서 새로고침해 DB 를 다시 읽는 중인지 여부.
      * @property pendingDeleteIntervalId 삭제 확인 창을 띄운 인터벌 기록의 id. 창이 없으면 null.
+     * @property isDeleteFailed 인터벌 기록 삭제에 실패해 안내를 보여 줘야 하는지 여부. 보여 준 뒤 [Event.DeleteFailureShown] 으로 끈다.
      */
     data class State(
         val kind: HistoryKind,
@@ -24,6 +25,7 @@ data object HistoryScreen : ParcelableScreen {
         val intervalRecords: List<IntervalSession>?,
         val isRefreshing: Boolean,
         val pendingDeleteIntervalId: Long?,
+        val isDeleteFailed: Boolean,
         val eventSink: (Event) -> Unit,
     ) : CircuitUiState
 
@@ -45,6 +47,9 @@ data object HistoryScreen : ParcelableScreen {
 
         /** 확인 창을 닫는다. */
         data object IntervalDeleteDismissed : Event
+
+        /** 삭제 실패 안내를 다 보여 줬다. */
+        data object DeleteFailureShown : Event
     }
 }
 
