@@ -1,6 +1,6 @@
 # IntervalTimer
 
-세트 수와 운동/휴식 시간을 설정해 인터벌 운동을 진행하는 Android 타이머 앱 (러닝 측정, 인터벌·러닝 기록 저장, 러닝 기록 히스토리 포함)
+세트 수와 운동/휴식 시간을 설정해 인터벌 운동을 진행하는 Android 타이머 앱 (러닝 측정, 인터벌·러닝 기록 저장, 기록 히스토리 포함)
 
 ## 기술 스택
 - 언어: Kotlin
@@ -63,8 +63,9 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - 권한 확인과 요청은 Activity가 필요하므로 Ui에서 처리하고, 결과만 `PermissionUpdated` 이벤트로 Presenter에 전달합니다. 기록 중 알림 권한(Android 13+)도 같은 방식으로, 기록을 시작할 때 Ui가 요청합니다.
     - Presenter는 `RunningTracker.state`를 보여 주고 시작·일시정지·재개·종료를 전달하기만 합니다. 기록은 화면과 상관없이 이어집니다.
     - `component/TrackingPanel`: 기록 조작·통계를 보여 주는 임시 패널 (#15에서 디자인으로 교체 예정)
-  - `history/`: 러닝 기록 히스토리 (러닝 기록만. 인터벌 기록은 아직 보여 주지 않음)
-    - `RunningHistoryScreen`: 마친 기록 목록(최신순). `summaries()`를 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 DB 를 다시 읽습니다. `component/RunningRecordItem`(항목 카드)
+  - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 전환 버튼(`HistoryKind`)으로 바꿔 봅니다.
+    - `HistoryScreen`: 마친 기록 목록(최신순). 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류는 `rememberRetained`로 유지합니다.
+    - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 완료·중단 배지, 마친 세트/전체, 운동·휴식 시간, 운동 시간, 삭제 아이콘). 인터벌 기록은 카드가 전부라 상세 화면이 없고, 삭제는 목록에서 확인 창을 거쳐 합니다.
     - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 통계, 삭제(확인 창). 목록에서 루트 백스택으로 엽니다.
   - `component/`: 여러 화면에서 쓰는 공통 Composable (`WheelPicker`, `DurationPicker` 등)
   - `util/Const.kt`: 색상 상수와 피커 값 범위
