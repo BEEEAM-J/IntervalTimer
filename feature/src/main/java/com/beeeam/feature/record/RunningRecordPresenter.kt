@@ -1,9 +1,11 @@
 package com.beeeam.feature.record
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.beeeam.domain.repository.LocationRepository
@@ -17,6 +19,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 @CircuitInject(RunningRecordScreen::class, AppScope::class)
 @Inject
@@ -30,22 +33,33 @@ class RunningRecordPresenter(
         // 탭을 이동했다 돌아와도 권한 확인 결과와 마지막 위치를 유지한다.
         var permission by rememberRetained { mutableStateOf(LocationPermission.UNKNOWN) }
         var location by rememberRetained { mutableStateOf<CurrentLocation>(CurrentLocation.Idle) }
+        var isVisible by remember { mutableStateOf(false) }
         // 화면을 벗어나면 진행 중인 위치 조회도 함께 취소된다.
         val scope = rememberCoroutineScope()
         // 기록은 RunningTracker 가 화면과 상관없이 이어가고, 화면은 그 상태를 보기만 한다.
         val tracking by runningTracker.state.collectAsState()
 
+        // 지도의 현재 위치 표시용. 앱이 백그라운드에 있을 때는 배터리를 쓰지 않도록 멈춘다. (러닝 기록은 RunningTracker 가 따로 받는다)
+        LaunchedEffect(isVisible, permission) {
+            if (!isVisible || permission != LocationPermission.GRANTED) return@LaunchedEffect
+            locationRepository.locationUpdates(LOCATION_INTERVAL, MIN_LOCATION_INTERVAL).collect {
+                location = CurrentLocation.Found(it.point)
+            }
+        }
+
         fun refreshLocation() {
             if (location == CurrentLocation.Loading) return
             location = CurrentLocation.Loading
             scope.launch {
-                location = try {
-                    locationRepository.getCurrentLocation()
-                        ?.let { CurrentLocation.Found(it) }
-                        ?: CurrentLocation.Unavailable
+                try {
+                    val point = locationRepository.getCurrentLocation()
+                    // 조회하는 동안 위의 갱신으로 위치를 먼저 찾았다면 그 위치가 더 새것이므로 그대로 둔다.
+                    if (location == CurrentLocation.Loading) {
+                        location = point?.let { CurrentLocation.Found(it) } ?: CurrentLocation.Unavailable
+                    }
                 } catch (e: CancellationException) {
                     // 조회 중에 화면을 벗어나면 다시 들어왔을 때 처음부터 조회하도록 되돌린다.
-                    location = CurrentLocation.Idle
+                    if (location == CurrentLocation.Loading) location = CurrentLocation.Idle
                     throw e
                 }
             }
@@ -65,6 +79,7 @@ class RunningRecordPresenter(
                         location !is CurrentLocation.Found -> refreshLocation()
                     }
                 }
+                is Event.VisibilityChanged -> isVisible = event.isVisible
                 Event.RefreshLocation -> {
                     if (permission == LocationPermission.GRANTED) refreshLocation()
                 }
@@ -75,5 +90,10 @@ class RunningRecordPresenter(
                 Event.ConfirmFinished -> runningTracker.reset()
             }
         }
+    }
+
+    private companion object {
+        val LOCATION_INTERVAL = 2.seconds
+        val MIN_LOCATION_INTERVAL = 1.seconds
     }
 }
