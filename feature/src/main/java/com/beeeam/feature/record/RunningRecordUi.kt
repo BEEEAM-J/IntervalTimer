@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.beeeam.feature.R
 import com.beeeam.feature.record.RunningRecordScreen.Event
 import com.beeeam.feature.record.RunningRecordScreen.State
@@ -82,6 +83,11 @@ fun RunningRecordUi(state: State, modifier: Modifier = Modifier) {
                 currentState.eventSink(Event.PermissionUpdated(LocationPermission.DENIED))
         }
         onPauseOrDispose { }
+    }
+
+    LifecycleStartEffect(Unit) {
+        currentState.eventSink(Event.VisibilityChanged(isVisible = true))
+        onStopOrDispose { currentState.eventSink(Event.VisibilityChanged(isVisible = false)) }
     }
 
     when (state.permission) {

@@ -1,37 +1,59 @@
 package com.beeeam.feature.record
 
-import android.annotation.SuppressLint
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.beeeam.domain.model.GeoPoint
+import com.beeeam.domain.model.LocationPoint
 import com.beeeam.domain.model.TrackingState
+import com.beeeam.feature.component.CurrentLocationPoint
+import com.beeeam.feature.component.RouteOverlay
+import com.beeeam.feature.component.RoutePadding
+import com.beeeam.feature.component.moveToRoute
+import com.beeeam.feature.component.toLatLng
+import com.beeeam.feature.main.HideBottomBarEffect
 import com.beeeam.feature.record.RunningRecordScreen.Event
 import com.beeeam.feature.record.component.LocationUnavailableBanner
+import com.beeeam.feature.record.component.MyLocationButton
 import com.beeeam.feature.record.component.TrackingPanel
+import com.beeeam.feature.record.component.TrackingPanelCorner
 import com.beeeam.feature.util.AccentOrange
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.CameraMoveStartedReason
 import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
 
 /**
- * 위치 권한이 허용된 상태의 화면. 지도에 내 위치를 표시하고, 위치를 찾으면 카메라를 옮긴다.
+ * 위치 권한이 허용된 상태의 화면. 지도에 내 위치와 달린 경로를 표시한다.
+ * 카메라는 내 위치를 따라가다가, 사용자가 지도를 직접 움직이면 멈추고 내 위치 버튼을 누르면 다시 따라간다.
+ * 러닝을 마치면 달린 경로 전체를 보여 준다.
  * 아래쪽에는 러닝 기록을 조작하는 패널을 둔다.
+ *
+ * 러닝을 시작하면 완료 화면을 확인할 때까지 바텀바를 숨긴다. 권한 안내 화면에는 종료 버튼이 없어
+ * 거기서도 숨기면 다른 탭으로 나갈 수 없으므로, 패널이 보이는 이 화면에서만 숨긴다.
  *
  * @param onStartTracking 기록 시작. 알림 권한 요청이 필요해 Ui 가 처리하므로 이벤트가 아니라 콜백으로 받는다.
  */
-// 권한이 허용된 경우에만 호출되므로 isMyLocationEnabled 의 권한 경고는 무시한다.
-@SuppressLint("MissingPermission")
 @Composable
 internal fun RecordMapContent(
     location: CurrentLocation,
@@ -40,6 +62,8 @@ internal fun RecordMapContent(
     eventSink: (Event) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    HideBottomBarEffect(hidden = tracking != TrackingState.Idle)
+
     val cameraPositionState = rememberCameraPositionState {
         // 이미 찾은 위치가 있으면(탭을 이동했다 돌아온 경우 등) 기본 위치를 거치지 않고 바로 그곳에서 시작한다.
         val start = (location as? CurrentLocation.Found)?.point?.toLatLng() ?: DEFAULT_LOCATION
@@ -47,33 +71,85 @@ internal fun RecordMapContent(
         position = CameraPosition.fromLatLngZoom(start, zoom)
     }
 
-    LaunchedEffect(location) {
-        if (location is CurrentLocation.Found) {
-            cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(location.point.toLatLng(), LOCATION_ZOOM))
+    val route = tracking.route()
+    val currentPoint = currentPoint(location, tracking)
+    val isFinished = tracking is TrackingState.Finished
+    // 러닝을 시작하면 지도를 움직여 둔 상태였더라도 다시 따라가고, 마치면 멈춘다. 일시정지·재개는 보던 곳을 그대로 둔다.
+    // 마치는 순간 따라가기가 한 번 더 실행되면 아래의 경로 전체 보기를 덮으므로, 이펙트가 아니라 키로 바로 바꾼다.
+    val followingState = remember(tracking == TrackingState.Idle, isFinished) { mutableStateOf(!isFinished) }
+    var isFollowing by followingState
+    var isMapLoaded by remember { mutableStateOf(false) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+
+    LaunchedEffect(isFinished, isMapLoaded) {
+        if (!isFinished || !isMapLoaded) return@LaunchedEffect
+        val padding = with(density) {
+            // 화면 분할처럼 지도가 낮으면 여백을 뺀 자리가 없어 예외가 나므로, 지도 크기에 맞춰 줄인다.
+            val visibleHeight = mapSize.height - TrackingPanelCorner.roundToPx()
+            minOf(RoutePadding.roundToPx(), minOf(mapSize.width, visibleHeight) / 4)
         }
+        if (padding > 0) cameraPositionState.moveToRoute(route, padding)
+    }
+    LaunchedEffect(cameraPositionState, followingState) {
+        snapshotFlow {
+            cameraPositionState.isMoving && cameraPositionState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE
+        }.collect { isMovedByUser -> if (isMovedByUser) isFollowing = false }
+    }
+    LaunchedEffect(currentPoint, isFollowing) {
+        if (currentPoint == null || !isFollowing) return@LaunchedEffect
+        // 더 가까이 확대해 둔 상태면 그 확대를 유지한다.
+        val zoom = maxOf(cameraPositionState.position.zoom, LOCATION_ZOOM)
+        cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(currentPoint.toLatLng(), zoom))
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        GoogleMap(
-            modifier = Modifier.fillMaxSize(),
-            cameraPositionState = cameraPositionState,
-            properties = MapProperties(isMyLocationEnabled = true),
-            uiSettings = MapUiSettings(myLocationButtonEnabled = true),
-        )
-        when (location) {
-            CurrentLocation.Loading -> CircularProgressIndicator(
-                color = AccentOrange,
+    Column(
+        // 패널의 둥근 모서리 뒤로 지도가 보이도록 모서리만큼 겹친다.
+        verticalArrangement = Arrangement.spacedBy(-TrackingPanelCorner),
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Box(modifier = Modifier.weight(1f)) {
+            GoogleMap(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 24.dp),
-            )
-            CurrentLocation.Unavailable -> LocationUnavailableBanner(
-                onRetry = { eventSink(Event.RefreshLocation) },
+                    .fillMaxSize()
+                    .onSizeChanged { mapSize = it },
+                onMapLoaded = { isMapLoaded = true },
+                cameraPositionState = cameraPositionState,
+                // 내 위치는 디자인에 맞춘 점과 버튼으로 직접 보여 준다.
+                uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false),
+                // 패널에 가려지는 만큼 비워, 구글 로고가 가려지지 않게 한다.
+                contentPadding = PaddingValues(bottom = TrackingPanelCorner),
+            ) {
+                RouteOverlay(segments = route, endColor = if (isFinished) AccentOrange else null)
+                // 완료 화면에서는 경로의 끝점을 보여 주므로, 경로가 있으면 현재 위치는 따로 표시하지 않는다.
+                if (currentPoint != null && !(isFinished && route.isNotEmpty())) {
+                    CurrentLocationPoint(position = currentPoint.toLatLng())
+                }
+            }
+            when (location) {
+                CurrentLocation.Loading -> CircularProgressIndicator(
+                    color = AccentOrange,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 24.dp),
+                )
+                CurrentLocation.Unavailable -> LocationUnavailableBanner(
+                    onRetry = { eventSink(Event.RefreshLocation) },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp),
+                )
+                CurrentLocation.Idle, is CurrentLocation.Found -> Unit
+            }
+            MyLocationButton(
+                onClick = {
+                    isFollowing = true
+                    if (location !is CurrentLocation.Found) eventSink(Event.RefreshLocation)
+                },
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(16.dp),
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = TrackingPanelCorner + 16.dp),
             )
-            CurrentLocation.Idle, is CurrentLocation.Found -> Unit
         }
         TrackingPanel(
             tracking = tracking,
@@ -81,16 +157,30 @@ internal fun RecordMapContent(
             onPause = { eventSink(Event.PauseTracking) },
             onResume = { eventSink(Event.ResumeTracking) },
             onStop = { eventSink(Event.StopTracking) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp),
+            onConfirm = { eventSink(Event.ConfirmFinished) },
         )
     }
+}
+
+private fun TrackingState.route(): List<List<LocationPoint>> = when (this) {
+    TrackingState.Idle -> emptyList()
+    is TrackingState.Running -> session.segments
+    is TrackingState.Paused -> session.segments
+    is TrackingState.Finished -> session.segments
+}
+
+/**
+ * 지도에 표시할 내 위치.
+ *
+ * 러닝 중에는 경로에 마지막으로 더한 지점을 쓴다. 노이즈를 거른 위치라 GPS 가 튀어도 점이 경로에서 벗어나지 않는다.
+ * 재개한 직후처럼 이번 구간에 아직 지점이 없으면 기기가 알려 준 위치를 쓴다.
+ */
+private fun currentPoint(location: CurrentLocation, tracking: TrackingState): GeoPoint? {
+    val lastRecorded = (tracking as? TrackingState.Running)?.session?.segments?.lastOrNull()?.lastOrNull()
+    return lastRecorded?.point ?: (location as? CurrentLocation.Found)?.point
 }
 
 /** 위치를 아직 찾지 못했을 때 보여줄 기본 위치. (서울시청) */
 private val DEFAULT_LOCATION = LatLng(37.5665, 126.9780)
 private const val DEFAULT_ZOOM = 10f
 private const val LOCATION_ZOOM = 16f
-
-private fun GeoPoint.toLatLng() = LatLng(latitude, longitude)

@@ -23,4 +23,7 @@ interface RunningTracker {
 
     /** 기록을 마친다. 마친 기록은 [TrackingState.Finished] 로 남는다. */
     fun stop()
+
+    /** 마친 기록을 확인한 뒤 대기 상태([TrackingState.Idle])로 돌아간다. 저장된 기록은 그대로 남는다. */
+    fun reset()
 }

@@ -13,7 +13,7 @@ data object RunningRecordScreen : ParcelableScreen {
 
     /**
      * @property permission 위치 권한 상태. Activity 가 있어야 확인할 수 있으므로 Ui 가 확인해서 [Event.PermissionUpdated] 로 알려준다.
-     * @property location 현재 위치 조회 상태.
+     * @property location 현재 위치. 화면이 보이는 동안 계속 갱신된다.
      * @property tracking 러닝 기록 상태. 탭을 이동하거나 앱이 백그라운드에 있어도 기록은 계속되며, 화면은 그 상태를 보여주기만 한다.
      */
     data class State(
@@ -27,6 +27,9 @@ data object RunningRecordScreen : ParcelableScreen {
         /** Ui 가 권한을 확인하거나 권한 요청 결과를 받았을 때. */
         data class PermissionUpdated(val permission: LocationPermission) : Event
 
+        /** 화면이 보이거나 가려졌을 때. 보이는 동안에만 현재 위치를 갱신한다. */
+        data class VisibilityChanged(val isVisible: Boolean) : Event
+
         /** 현재 위치를 다시 조회한다. (위치를 찾지 못했을 때 재시도 등) */
         data object RefreshLocation : Event
 
@@ -38,6 +41,9 @@ data object RunningRecordScreen : ParcelableScreen {
         data object ResumeTracking : Event
 
         data object StopTracking : Event
+
+        /** 완료 화면을 확인하고 시작 전 화면으로 돌아간다. 기록은 종료할 때 이미 저장되어 있다. */
+        data object ConfirmFinished : Event
     }
 }
 

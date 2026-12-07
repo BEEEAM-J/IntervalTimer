@@ -7,6 +7,7 @@ package com.beeeam.domain.model
  * Idle ─start─▶ Running ─pause─▶ Paused ─resume─▶ Running
  *                  │                 │
  *                  └──────stop───────┴──▶ Finished ─start─▶ Running (새 기록)
+ *                                           └─reset─▶ Idle
  * ```
  */
 sealed interface TrackingState {
