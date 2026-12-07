@@ -38,6 +38,9 @@ data object RunningRecordScreen : ParcelableScreen {
         data object ResumeTracking : Event
 
         data object StopTracking : Event
+
+        /** 완료 화면을 확인하고 시작 전 화면으로 돌아간다. 기록은 종료할 때 이미 저장되어 있다. */
+        data object ConfirmFinished : Event
     }
 }
 

@@ -173,6 +173,13 @@ class RunningTrackerImpl(
         }
     }
 
+    override fun reset() {
+        scope.launch {
+            // 시계와 수집 작업은 stop() 에서 이미 정리했으므로 상태만 되돌린다.
+            if (_state.value is TrackingState.Finished) _state.value = TrackingState.Idle
+        }
+    }
+
     /**
      * 진행 중인 기록을 지금 상태로 저장한다. 처음이면 새로 만들고, 이후에는 같은 기록을 갱신한다.
      *

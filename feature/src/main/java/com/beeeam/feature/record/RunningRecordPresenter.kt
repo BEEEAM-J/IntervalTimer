@@ -72,6 +72,7 @@ class RunningRecordPresenter(
                 Event.PauseTracking -> runningTracker.pause()
                 Event.ResumeTracking -> runningTracker.resume()
                 Event.StopTracking -> runningTracker.stop()
+                Event.ConfirmFinished -> runningTracker.reset()
             }
         }
     }

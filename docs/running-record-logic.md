@@ -210,7 +210,7 @@ P6 (정확도 45m)                       → ① 부정확: 버림
 | 구성 요소 | 위치 | 역할 |
 |---|---|---|
 | `TrackingState` | `:domain:model` | 기록 상태. `Idle` / `Running(session)` / `Paused(session)` / `Finished(session)` |
-| `RunningTracker` | `:domain:repository` | 화면(feature)이 아는 인터페이스. `state: StateFlow<TrackingState>`, `start() / pause() / resume() / stop()` |
+| `RunningTracker` | `:domain:repository` | 화면(feature)이 아는 인터페이스. `state: StateFlow<TrackingState>`, `start() / pause() / resume() / stop() / reset()` |
 | `RunningTrackerImpl` | `:app` (`tracking/`) | 위치를 받아 기록하는 구현체. `@SingleIn(AppScope::class)`이라 화면과 Service 가 같은 상태를 봅니다. |
 
 ### 상태 전환
@@ -219,6 +219,7 @@ P6 (정확도 45m)                       → ① 부정확: 버림
 Idle ─start─▶ Running ─pause─▶ Paused ─resume─▶ Running
                  │                 │
                  └──────stop───────┴──▶ Finished ─start─▶ Running (새 기록)
+                                          └─reset─▶ Idle
 ```
 
 상태가 맞지 않는 호출(기록 중이 아닐 때 `pause()` 등)은 무시합니다.
@@ -229,6 +230,7 @@ Idle ─start─▶ Running ─pause─▶ Paused ─resume─▶ Running
 | `pause()` | 위치 수집을 멈추고(위치 요청 해제, GPS 꺼짐) 일시정지 시각을 기록. 바로 저장 |
 | `resume()` | 일시정지한 시간을 더하고, **새 구간 추가 + 필터 `reset()`** 후 위치 수집 재개. 마지막 구간에 지점이 없으면 새 구간을 추가하지 않고 그 구간을 이어 씀 |
 | `stop()` | 위치 수집을 멈추고 종료 시각을 넣어 기록을 저장한 뒤 `Finished`로. 지점이 없는 빈 구간은 빼고, 일시정지 중에 마쳤으면 그 시간까지 반영 (아래 "기록 저장" 참고) |
+| `reset()` | 마친 기록을 확인한 뒤 `Idle`로. 저장된 기록은 그대로 남음 (완료 화면의 [확인]) |
 
 ### 시간 계산
 
