@@ -58,16 +58,18 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - 탭 화면은 `MainUi` 안의 `CircuitContent`로 그려져 자기 navigator 가 없습니다. 탭 화면의 이동 요청은 `onNavEvent` → `Event.ChildNav`로 메인 화면에 올리고, `MainPresenter`가 루트 navigator 로 처리합니다.
   - `timer/`: 인터벌 타이머 화면 (설정 → 준비 카운트다운 → 진행 → 완료)
     - Presenter가 운동 기록을 시작·세트 완료·일시정지·종료 시점에 `IntervalRepository`로 자동 저장합니다. 동작은 `docs/interval-record-logic.md` 참고
-  - `record/`: 러닝 측정 화면. 위치 권한을 확인·요청하고 지도에 현재 위치를 표시 (디자인 전 임시 화면)
+  - `record/`: 러닝 측정 화면. 위치 권한을 확인·요청하고, 지도에 현재 위치와 달린 경로를 표시 (시작 전 → 러닝 중 ↔ 일시정지 → 완료)
     - `RecordMapContent`(권한 허용: 지도), `RecordPermissionContent`(거부·영구 거부 안내), `LocationPermissions.kt`(권한 목록과 권한 관련 유틸)
     - 권한 확인과 요청은 Activity가 필요하므로 Ui에서 처리하고, 결과만 `PermissionUpdated` 이벤트로 Presenter에 전달합니다. 기록 중 알림 권한(Android 13+)도 같은 방식으로, 기록을 시작할 때 Ui가 요청합니다.
-    - Presenter는 `RunningTracker.state`를 보여 주고 시작·일시정지·재개·종료를 전달하기만 합니다. 기록은 화면과 상관없이 이어집니다.
-    - `component/TrackingPanel`: 기록 조작·통계를 보여 주는 임시 패널 (#15에서 디자인으로 교체 예정)
+    - Presenter는 `RunningTracker.state`를 보여 주고 시작·일시정지·재개·종료·완료 확인을 전달하기만 합니다. 기록은 화면과 상관없이 이어집니다. 지도에 표시할 현재 위치는 화면이 보이는 동안에만 따로 받습니다.
+    - 카메라는 내 위치를 따라가다가 지도를 직접 움직이면 멈추고, 내 위치 버튼(`component/MyLocationButton`)을 누르면 다시 따라갑니다. 마치면 경로 전체를 보여 줍니다.
+    - 시작부터 완료 확인까지 바텀바를 숨깁니다(`HideBottomBarEffect`). 권한 안내 화면에서는 다른 탭으로 나갈 수 있도록 숨기지 않습니다.
+    - `component/TrackingPanel`: 지도 아래 패널. 상태별 버튼과 통계 카드(`TrackingStats`: 러닝 중에는 현재 페이스, 완료 후에는 평균 페이스)
   - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 전환 버튼(`HistoryKind`)으로 바꿔 봅니다.
     - `HistoryScreen`: 마친 기록 목록(최신순). 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류는 `rememberRetained`로 유지합니다.
     - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 완료·중단 배지, 마친 세트/전체, 운동·휴식 시간, 운동 시간, 삭제 아이콘). 인터벌 기록은 카드가 전부라 상세 화면이 없고, 삭제는 목록에서 확인 창을 거쳐 합니다.
     - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 통계, 삭제(확인 창). 목록에서 루트 백스택으로 엽니다.
-  - `component/`: 여러 화면에서 쓰는 공통 Composable (`WheelPicker`, `DurationPicker` 등)
+  - `component/`: 여러 화면에서 쓰는 공통 Composable (`WheelPicker`, `DurationPicker`, 지도 위 경로와 현재 위치를 그리는 `RouteOverlay` 등)
   - `util/Const.kt`: 색상 상수와 피커 값 범위
   - `util/FeatureUtil.kt`: 공용 표시 형식 (남은 시간 `toClockText`, 운동 시간 `toElapsedText`, 거리 `distanceText`, 페이스 `paceText`, 날짜·시각 `dateTimeText` 등)
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
