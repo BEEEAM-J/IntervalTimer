@@ -16,7 +16,10 @@ import com.beeeam.domain.model.GeoPoint
 import com.beeeam.domain.model.LocationPoint
 import com.beeeam.feature.util.AccentOrange
 import com.beeeam.feature.util.WorkColor
+import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.GoogleMapComposable
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.Polyline
@@ -77,10 +80,30 @@ private fun Dot(color: Color) {
     )
 }
 
+/**
+ * 경로 전체가 보이게 카메라를 옮긴다. 지점이 없으면 그대로 둔다.
+ *
+ * 지도 크기를 알아야 하므로 지도가 로드된 뒤(`onMapLoaded`)에 부른다.
+ *
+ * @param paddingPx 경로와 지도 가장자리 사이의 여백. 양쪽 여백을 뺀 자리가 남지 않으면 예외가 난다.
+ */
+internal fun CameraPositionState.moveToRoute(segments: List<List<LocationPoint>>, paddingPx: Int) {
+    val points = segments.flatten()
+    if (points.isEmpty()) return
+    val bounds = LatLngBounds.builder().apply { points.forEach { include(it.point.toLatLng()) } }.build()
+    move(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx))
+    // 지점이 하나뿐이거나 아주 짧은 경로는 최대로 확대되므로 적당한 거리로 되돌린다.
+    if (position.zoom > ROUTE_MAX_ZOOM) move(CameraUpdateFactory.zoomTo(ROUTE_MAX_ZOOM))
+}
+
 internal fun GeoPoint.toLatLng() = LatLng(latitude, longitude)
+
+/** 경로 전체를 보여 줄 때 경로와 지도 가장자리 사이의 여백. */
+internal val RoutePadding = 48.dp
 
 private val CenterAnchor = Offset(0.5f, 0.5f)
 private const val ROUTE_WIDTH = 12f
+private const val ROUTE_MAX_ZOOM = 17f
 private val POINT_SIZE = 16.dp
 private val POINT_BORDER = 3.dp
 private val HALO_SIZE = 40.dp

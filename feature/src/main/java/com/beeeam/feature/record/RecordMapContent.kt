@@ -16,12 +16,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.beeeam.domain.model.GeoPoint
 import com.beeeam.domain.model.LocationPoint
 import com.beeeam.domain.model.TrackingState
 import com.beeeam.feature.component.CurrentLocationPoint
 import com.beeeam.feature.component.RouteOverlay
+import com.beeeam.feature.component.RoutePadding
+import com.beeeam.feature.component.moveToRoute
 import com.beeeam.feature.component.toLatLng
 import com.beeeam.feature.main.HideBottomBarEffect
 import com.beeeam.feature.record.RunningRecordScreen.Event
@@ -41,6 +46,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 /**
  * 위치 권한이 허용된 상태의 화면. 지도에 내 위치와 달린 경로를 표시한다.
  * 카메라는 내 위치를 따라가다가, 사용자가 지도를 직접 움직이면 멈추고 내 위치 버튼을 누르면 다시 따라간다.
+ * 러닝을 마치면 달린 경로 전체를 보여 준다.
  * 아래쪽에는 러닝 기록을 조작하는 패널을 둔다.
  *
  * 러닝을 시작하면 완료 화면을 확인할 때까지 바텀바를 숨긴다. 권한 안내 화면에는 종료 버튼이 없어
@@ -68,13 +74,24 @@ internal fun RecordMapContent(
     val route = tracking.route()
     val currentPoint = currentPoint(location, tracking)
     val isFinished = tracking is TrackingState.Finished
-    var isFollowing by remember { mutableStateOf(!isFinished) }
-
     // 러닝을 시작하면 지도를 움직여 둔 상태였더라도 다시 따라가고, 마치면 멈춘다. 일시정지·재개는 보던 곳을 그대로 둔다.
-    LaunchedEffect(tracking == TrackingState.Idle, isFinished) {
-        isFollowing = !isFinished
+    // 마치는 순간 따라가기가 한 번 더 실행되면 아래의 경로 전체 보기를 덮으므로, 이펙트가 아니라 키로 바로 바꾼다.
+    val followingState = remember(tracking == TrackingState.Idle, isFinished) { mutableStateOf(!isFinished) }
+    var isFollowing by followingState
+    var isMapLoaded by remember { mutableStateOf(false) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current
+
+    LaunchedEffect(isFinished, isMapLoaded) {
+        if (!isFinished || !isMapLoaded) return@LaunchedEffect
+        val padding = with(density) {
+            // 화면 분할처럼 지도가 낮으면 여백을 뺀 자리가 없어 예외가 나므로, 지도 크기에 맞춰 줄인다.
+            val visibleHeight = mapSize.height - TrackingPanelCorner.roundToPx()
+            minOf(RoutePadding.roundToPx(), minOf(mapSize.width, visibleHeight) / 4)
+        }
+        if (padding > 0) cameraPositionState.moveToRoute(route, padding)
     }
-    LaunchedEffect(cameraPositionState) {
+    LaunchedEffect(cameraPositionState, followingState) {
         snapshotFlow {
             cameraPositionState.isMoving && cameraPositionState.cameraMoveStartedReason == CameraMoveStartedReason.GESTURE
         }.collect { isMovedByUser -> if (isMovedByUser) isFollowing = false }
@@ -93,7 +110,10 @@ internal fun RecordMapContent(
     ) {
         Box(modifier = Modifier.weight(1f)) {
             GoogleMap(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { mapSize = it },
+                onMapLoaded = { isMapLoaded = true },
                 cameraPositionState = cameraPositionState,
                 // 내 위치는 디자인에 맞춘 점과 버튼으로 직접 보여 준다.
                 uiSettings = MapUiSettings(zoomControlsEnabled = false, myLocationButtonEnabled = false),
