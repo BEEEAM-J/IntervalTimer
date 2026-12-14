@@ -3,6 +3,7 @@ package com.beeeam.intervaltimer.tracking
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -71,6 +72,10 @@ class RunningTrackerImpl(
     override val state: StateFlow<TrackingState> = _state.asStateFlow()
 
     private val noiseFilter = LocationNoiseFilter()
+
+    // 노이즈 필터 기준값을 야외 기록으로 조정할 수 있도록, 디버그 빌드에서만 받은 위치를 모두 로그로 남긴다.
+    // 버린 위치는 저장하지 않으므로 로그가 아니면 왜 기록이 비었는지 알 수 없다.
+    private val logLocations = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     /** 기록 중에만 돌아가는 작업. 위치 수집과 1초 시간 갱신을 함께 담는다. */
     private var recordingJob: Job? = null
@@ -273,7 +278,11 @@ class RunningTrackerImpl(
         recordingJob = scope.launch {
             launch {
                 locationRepository.locationUpdates(LOCATION_INTERVAL, MIN_LOCATION_INTERVAL).collect { point ->
-                    if (noiseFilter.accept(point)) addToCurrentSegment(point)
+                    val accepted = noiseFilter.accept(point)
+                    if (logLocations) {
+                        Log.d(LOCATION_TAG, "time=${point.timestamp} accuracy=${point.accuracy} accepted=$accepted")
+                    }
+                    if (accepted) addToCurrentSegment(point)
                 }
             }
             // 앱이 강제 종료돼도 잃는 기록이 1분을 넘지 않도록 주기적으로 저장한다.
@@ -329,6 +338,7 @@ class RunningTrackerImpl(
 
     private companion object {
         const val TAG = "RunningTracker"
+        const val LOCATION_TAG = "RunningTrackerLocation"
 
         /** 위치를 받고 싶은 간격. 경로가 충분히 매끄러우면서 배터리를 덜 쓰도록 2초로 시작한다. */
         val LOCATION_INTERVAL = 2.seconds
