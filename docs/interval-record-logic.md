@@ -35,6 +35,13 @@ data class IntervalSession(
 - 운동을 끝내고 쉬는 중에 그만둬도 그 세트는 한 것으로 보는 것이 자연스럽기 때문입니다.
 - 휴식 시간이 0 이면 운동 구간이 끝나는 순간 다음 세트 운동이 시작되므로, 그때 마친 세트 수가 늘어납니다.
 
+### 누적 통계: `List<IntervalSession>.totals(since)` (#38)
+
+기록 탭 위쪽 누적 기록 카드의 값입니다. 기간(전체 / 이번 달 / 이번 주, 주는 월요일 시작)을 정하는 규칙은 러닝과 같습니다. (`docs/running-record-logic.md`의 누적 통계 참고)
+
+- `IntervalTotals`: 횟수, 누적 세트(`completedSets`의 합. 중간에 그만둔 기록도 마친 세트까지는 셈), 총 운동 시간
+- 평균 시간: 총 운동 시간 ÷ 횟수. 기록이 없으면 0 입니다.
+
 ## 저장 시점 (`IntervalTimerPresenter`)
 
 타이머는 Presenter 안에서 돌기 때문에, 기록도 Presenter 가 저장합니다. 사용자가 저장 버튼을 누르지 않아도 자동으로 저장합니다.

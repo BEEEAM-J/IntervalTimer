@@ -1,6 +1,7 @@
 package com.beeeam.feature.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,7 +39,8 @@ internal fun RunningHistoryContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(key = HEADER_KEY) { header() }
+            // 누적 기록 카드와 "기록 목록" 줄을 한 항목으로 위아래로 쌓는다.
+            item(key = HEADER_KEY) { Column { header() } }
             items(records, key = { it.id }) { record ->
                 RunningRecordItem(
                     modifier = Modifier.animateItem(),

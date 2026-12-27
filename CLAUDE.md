@@ -70,6 +70,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - 지도 경로(`RouteOverlay`)는 시작점을 검은 점, 끝점과 현재 위치를 주황 후광 점으로 그립니다. 끝점은 완료 후에만 보이고(`showEnd`), 기록 상세 지도도 같은 모양을 씁니다.
   - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 알약 칩(`HistoryKind`)으로 바꿔 봅니다.
     - `HistoryScreen`: 마친 기록 목록. 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류와 종류별 정렬(`RunningSort`: 최근·거리·시간, `IntervalSort`: 최근·세트·시간, 큰 값부터)은 `rememberRetained`로 유지하고, DB 의 최신순 목록을 Presenter 에서 다시 정렬합니다.
+    - 목록 맨 위에 누적 기록 카드(`component/CumulativeStatsCard`: 러닝은 횟수·총 시간·평균 페이스·총 거리, 인터벌은 횟수·누적 세트·평균 시간·총 시간)가 함께 스크롤됩니다. 기간(전체/이번 달/이번 주, 주는 월요일 시작)은 종류별로 `rememberRetained`로 유지하고, Presenter 가 이미 읽은 목록으로 `totals()`를 계산합니다.
     - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드: 거리, 시간·페이스 배지, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 총 시간, 마친 세트 배지). 두 카드 모두 `component/RecordCard` 틀을 쓰고, 목록 맨 위에 `component/RecordListHeader`(제목과 정렬 버튼)가 함께 스크롤됩니다. 인터벌 기록은 카드가 전부라 상세 화면이 없습니다.
     - 삭제는 목록에서만 합니다. 카드의 휴지통 버튼, 왼쪽으로 밀어 나오는 빨간 삭제 버튼, 끝까지 쭉 밀기(`component/SwipeToDeleteBox`) 모두 `component/DeleteRecordDialog`(지울 기록 요약을 보여 주는 확인 창)를 거칩니다. 창이 떠 있는 동안 뒤 목록을 흐리게 합니다(Android 12 이상).
     - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 상태바 뒤까지 채운 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 뒤로 가기 버튼, 경로 전체로 되돌리는 내 위치 버튼, 아래 어두운 패널(러닝 측정 화면과 같은 `StatCards`에 날짜 칩). 목록에서 루트 백스택으로 엽니다.
@@ -81,6 +82,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
   - 인터벌 타이머: `IntervalConfig`(`completedSetsAt()`로 마친 세트 수 계산), `TimerProgress`, `Phase`, `IntervalSession`(인터벌 운동 기록)
   - 러닝 기록: `GeoPoint`(거리 계산), `LocationPoint`, `RunningSession`(일시정지마다 나뉘는 구간 목록), `RunningSummary`(경로 없는 목록용 요약), `RunningStats`, `RunningPace.kt`(페이스 계산), `LocationNoiseFilter`(GPS 노이즈 필터), `TrackingState`(기록 상태). 자세한 동작은 `docs/running-record-logic.md` 참고
+  - 누적 통계: `RecordStats.kt`(`StatsPeriod`, 기간 시작 `startOf()`, `RunningTotals`·`IntervalTotals`, `totals()`). 자세한 규칙은 `docs/running-record-logic.md`, `docs/interval-record-logic.md` 참고
 - `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
 - `:domain:usecase`: UseCase (현재 비어 있음)
 - `:data:local` (`com.beeeam.data.local`): 기기 안의 데이터를 다루는 구현. 책임별로 패키지를 나눕니다.
