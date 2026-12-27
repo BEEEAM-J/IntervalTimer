@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer
+package com.beeeam.runpot
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val circuit = (application as IntervalTimerApplication).appGraph.circuit
+        val circuit = (application as RunpotApplication).appGraph.circuit
         enableEdgeToEdge()
         setContent {
             MaterialTheme {

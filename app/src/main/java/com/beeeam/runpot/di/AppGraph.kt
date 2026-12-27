@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer.di
+package com.beeeam.runpot.di
 
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.runtime.presenter.Presenter

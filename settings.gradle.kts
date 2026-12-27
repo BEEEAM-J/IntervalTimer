@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "IntervalTimer"
+rootProject.name = "Runpot"
 include(":app")
 include(":domain")
 include(":domain:model")
