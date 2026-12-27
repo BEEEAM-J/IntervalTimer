@@ -1,6 +1,5 @@
 package com.beeeam.feature.util
 
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,15 +38,18 @@ internal fun Duration.toElapsedText(): String = toComponents { hours, minutes, s
 @Composable
 internal fun distanceText(meters: Double): String = stringResource(R.string.record_distance_value, meters / 1000)
 
+private const val DATE_TIME_PATTERN = "yyyy.MM.dd · a hh:mm"
+
 /**
- * 시각을 기기 언어에 맞는 날짜·시각으로. (한국어: `11월 24일 (월) 오후 6:35`)
+ * 시각을 v2 디자인의 날짜·시각 형식으로. (`2026.12.06 · 오후 06:30`)
  *
+ * 기록 목록에서 날짜 자리가 줄마다 같은 폭이 되도록 월·일·시를 두 자리로 맞춘다.
  * minSdk 24 는 `java.time` 을 바로 쓸 수 없어서 `SimpleDateFormat` 으로 만든다.
  */
 @Composable
 internal fun dateTimeText(instant: Instant): String {
     val locale = LocalConfiguration.current.locales[0]
-    val format = remember(locale) { SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMdEEEjmm"), locale) }
+    val format = remember(locale) { SimpleDateFormat(DATE_TIME_PATTERN, locale) }
     return remember(instant, format) { format.format(Date(instant.toEpochMilliseconds())) }
 }
 

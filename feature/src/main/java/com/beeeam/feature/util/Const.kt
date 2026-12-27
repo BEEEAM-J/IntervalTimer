@@ -2,15 +2,7 @@ package com.beeeam.feature.util
 
 import androidx.compose.ui.graphics.Color
 
-internal val WorkColor = Color(0xFF2E7D32)
-internal val WorkContainer = Color(0xFFE8F5E9)
-internal val NeutralContainer = Color(0xFFEFEDED)
-
 internal val AccentOrange = Color(0xFFFF5722)
-internal val AccentOrangeContainer = Color(0xFFFFECE6)
-internal val SetupBackground = Color(0xFFFBF9F9)
-internal val SetupTextPrimary = Color(0xFF1B1C1C)
-internal val SetupTextSecondary = Color(0xFF5B4039)
 
 // v2 디자인의 어두운 배경과 그 위의 카드, 카드 위의 버튼·칩
 internal val DarkBackground = Color(0xFF09090B)
@@ -21,6 +13,7 @@ internal val DarkTextSecondary = Color(0xFFA1A1AA)
 internal val AccentOrangeDim = Color(0xFF2E160F)
 internal val AccentOrangeBorder = Color(0xFF301E1A)
 internal val RestCyan = Color(0xFF22D3EE)
+internal val DeleteRed = Color(0xFFDC2626)
 
 internal val SETS_VALUES = (1..20).toList()
 internal val WORK_MINUTES_VALUES = (0..20).toList()
