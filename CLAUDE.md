@@ -65,7 +65,9 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - Presenter는 `RunningTracker.state`를 보여 주고 시작·일시정지·재개·종료·완료 확인을 전달하기만 합니다. 기록은 화면과 상관없이 이어집니다. 지도에 표시할 현재 위치는 화면이 보이는 동안에만 따로 받습니다.
     - 카메라는 내 위치를 따라가다가 지도를 직접 움직이면 멈추고, 내 위치 버튼(`component/MyLocationButton`)을 누르면 다시 따라갑니다. 마치면 경로 전체를 보여 줍니다.
     - 시작부터 완료 확인까지 바텀바를 숨깁니다(`HideBottomBarEffect`). 권한 안내 화면에서는 다른 탭으로 나갈 수 있도록 숨기지 않습니다.
-    - `component/TrackingPanel`: 지도 아래 패널. 상태별 버튼과 통계 카드(`TrackingStats`: 러닝 중에는 현재 페이스, 완료 후에는 평균 페이스)
+    - `component/TrackingPanel`: 지도 아래 어두운 패널. 상태별 알약 버튼(시작 전: 시작, 러닝 중: 일시정지·종료, 일시정지: 재개·종료, 완료: 확인)과 통계 카드(`TrackingStats`: 러닝 중에는 현재 페이스, 완료 후에는 평균 페이스)
+    - `TrackingStats`: 거리 카드(주황 테두리와 RUNNING·PAUSED·COMPLETE 상태 배지) 아래에 페이스·시간을 `InfoCard` 두 개로 나눠 보여 줍니다. 반쪽 카드라 값 글자는 거리보다 작게 쓰고, 그래도 모자라면 `InfoValue`가 글자를 줄여 단위까지 보이게 합니다.
+    - 지도 경로(`RouteOverlay`)는 시작점을 검은 점, 끝점과 현재 위치를 주황 후광 점으로 그립니다. 끝점은 완료 후에만 보이고(`showEnd`), 기록 상세 지도도 같은 모양을 씁니다.
   - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 전환 버튼(`HistoryKind`)으로 바꿔 봅니다.
     - `HistoryScreen`: 마친 기록 목록(최신순). 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류는 `rememberRetained`로 유지합니다.
     - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 완료·중단 배지, 마친 세트/전체, 운동·휴식 시간, 운동 시간, 삭제 아이콘). 인터벌 기록은 카드가 전부라 상세 화면이 없고, 삭제는 목록에서 확인 창을 거쳐 합니다.
