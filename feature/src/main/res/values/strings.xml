@@ -43,6 +43,17 @@
     <string name="timer_next_work_chip">WORK</string>
     <string name="timer_next_rest_chip">REST</string>
     <string name="timer_next_finished_chip">FINISH</string>
+    <string name="timer_phase_preparing">운동 준비</string>
+    <string name="timer_preparing_caption">곧 첫 번째 운동 시작</string>
+    <string name="timer_total_sets">총 세트</string>
+    <string name="timer_total_time">총 시간</string>
+    <string name="timer_phase_work">운동</string>
+    <string name="timer_phase_rest_short">휴식</string>
+    <string name="timer_phase_finish">완료</string>
+    <string name="timer_current_set">현재 세트</string>
+    <string name="timer_set_total">/ %1$d</string>
+    <string name="timer_remaining_total">남은 시간</string>
+    <string name="timer_next_step">다음 · %1$s</string>
     <string name="timer_preparing">운동 준비 중</string>
     <string name="timer_preparing_badge">INTERVAL READY</string>
     <string name="timer_preparing_total_sets">총 세트 수</string>
