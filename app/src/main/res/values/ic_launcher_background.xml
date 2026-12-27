@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 앱 아이콘 로고 이미지의 바깥 검은 바탕과 같은 색이라, 런처가 아이콘을 잘라도 경계가 보이지 않는다. -->
+    <color name="ic_launcher_background">#0B0A0F</color>
+</resources>
