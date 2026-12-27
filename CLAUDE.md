@@ -68,14 +68,15 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `component/TrackingPanel`: 지도 아래 어두운 패널. 상태별 알약 버튼(시작 전: 시작, 러닝 중: 일시정지·종료, 일시정지: 재개·종료, 완료: 확인)과 통계 카드(`TrackingStats`: 러닝 중에는 현재 페이스, 완료 후에는 평균 페이스)
     - `TrackingStats`: 거리 카드(주황 테두리와 RUNNING·PAUSED·COMPLETE 상태 배지) 아래에 페이스·시간을 `InfoCard` 두 개로 나눠 보여 줍니다. 반쪽 카드라 값 글자는 거리보다 작게 쓰고, 그래도 모자라면 `InfoValue`가 글자를 줄여 단위까지 보이게 합니다.
     - 지도 경로(`RouteOverlay`)는 시작점을 검은 점, 끝점과 현재 위치를 주황 후광 점으로 그립니다. 끝점은 완료 후에만 보이고(`showEnd`), 기록 상세 지도도 같은 모양을 씁니다.
-  - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 전환 버튼(`HistoryKind`)으로 바꿔 봅니다.
-    - `HistoryScreen`: 마친 기록 목록(최신순). 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류는 `rememberRetained`로 유지합니다.
-    - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 완료·중단 배지, 마친 세트/전체, 운동·휴식 시간, 운동 시간, 삭제 아이콘). 인터벌 기록은 카드가 전부라 상세 화면이 없고, 삭제는 목록에서 확인 창을 거쳐 합니다.
-    - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 통계, 삭제(확인 창). 목록에서 루트 백스택으로 엽니다.
+  - `history/`: 기록 탭. 러닝과 인터벌 기록을 위쪽 알약 칩(`HistoryKind`)으로 바꿔 봅니다.
+    - `HistoryScreen`: 마친 기록 목록. 러닝 `summaries()`와 인터벌 `sessions()`를 함께 구독해 저장·삭제되면 스스로 갱신되고, 당겨서 새로고침하면 보고 있는 종류만 DB 를 다시 읽습니다. 보던 종류와 종류별 정렬(`RunningSort`: 최근·거리·시간, `IntervalSort`: 최근·세트·시간, 큰 값부터)은 `rememberRetained`로 유지하고, DB 의 최신순 목록을 Presenter 에서 다시 정렬합니다.
+    - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드: 거리, 시간·페이스 배지, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 총 시간, 마친 세트 배지). 두 카드 모두 `component/RecordCard` 틀을 쓰고, 목록 맨 위에 `component/RecordListHeader`(제목과 정렬 버튼)가 함께 스크롤됩니다. 인터벌 기록은 카드가 전부라 상세 화면이 없습니다.
+    - 삭제는 목록에서만 합니다. 카드의 휴지통 버튼, 왼쪽으로 밀어 나오는 빨간 삭제 버튼, 끝까지 쭉 밀기(`component/SwipeToDeleteBox`) 모두 `component/DeleteRecordDialog`(지울 기록 요약을 보여 주는 확인 창)를 거칩니다. 창이 떠 있는 동안 뒤 목록을 흐리게 합니다(Android 12 이상).
+    - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 상태바 뒤까지 채운 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 뒤로 가기 버튼, 경로 전체로 되돌리는 내 위치 버튼, 아래 어두운 패널(러닝 측정 화면과 같은 `StatCards`에 날짜 칩). 목록에서 루트 백스택으로 엽니다.
   - `component/`: 여러 화면에서 쓰는 공통 Composable (`WheelPicker`, `DurationPicker`, `SettingItem`, `StepperButton`, 알약 모양 버튼 `PillButton`, 이름과 값을 보여주는 카드 `InfoCard`, 지도 위 경로와 현재 위치를 그리는 `RouteOverlay` 등)
   - `util/Const.kt`: 색상 상수와 피커 값·-/+ 버튼 범위. v2 디자인의 어두운 색은 `Dark*`, `AccentOrangeDim`, `AccentOrangeBorder`, `RestCyan`입니다.
   - `util/Theme.kt`: v2 디자인의 색과 글꼴(`AppTheme`). 글꼴은 `res/font/`의 페이퍼로지(OFL)를 기울여 씁니다. 아직 밝은 디자인인 화면이 있어 v2로 바꾼 화면만 감쌉니다.
-  - `util/SystemBarIcons.kt`: 어두운 화면이 보이는 동안 상태바·내비게이션 바 아이콘을 밝게 바꾸는 효과
+  - `util/SystemBarIcons.kt`: 화면이 보이는 동안 상태바·내비게이션 바 아이콘 색을 바꾸는 효과. 요청을 쌓아 두고 가장 나중에 나타난 화면의 요청을 따르므로, 전환 중 이전 화면이 늦게 사라져도 새 화면의 색이 유지됩니다.
   - `util/FeatureUtil.kt`: 공용 표시 형식 (남은 시간 `toClockText`, 운동 시간 `toElapsedText`, 거리 `distanceText`, 페이스 `paceText`, 날짜·시각 `dateTimeText` 등)
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
   - 인터벌 타이머: `IntervalConfig`(`completedSetsAt()`로 마친 세트 수 계산), `TimerProgress`, `Phase`, `IntervalSession`(인터벌 운동 기록)
