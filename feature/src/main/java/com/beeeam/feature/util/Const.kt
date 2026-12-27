@@ -3,6 +3,8 @@ package com.beeeam.feature.util
 import androidx.compose.ui.graphics.Color
 
 internal val AccentOrange = Color(0xFFFF5722)
+// 누적 기록 카드 그라데이션의 끝 색
+internal val AccentOrangeDeep = Color(0xFFE8430F)
 
 // v2 디자인의 어두운 배경과 그 위의 카드, 카드 위의 버튼·칩
 internal val DarkBackground = Color(0xFF09090B)

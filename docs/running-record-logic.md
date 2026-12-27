@@ -34,6 +34,7 @@ RunningSession.stats() → RunningStats (거리, 운동 시간, 현재/평균 �
 | `RunningSession.kt` | 한 번의 러닝 기록. 구간 목록, 거리 `distanceMeters`, 통계 `stats()` |
 | `RunningStats.kt` | 화면에 보여 줄 통계 |
 | `RunningPace.kt` | 페이스 계산 `paceOf()`, 최근 페이스 `recentPace()` |
+| `RecordStats.kt` | 기록 탭 누적 통계: 기간 `StatsPeriod`, 기간 시작 `startOf()`, 러닝 `RunningTotals`·인터벌 `IntervalTotals`, `totals()` (#38) |
 | `LocationNoiseFilter.kt` | GPS 노이즈 필터 |
 
 ## 단위
@@ -144,6 +145,17 @@ fun paceOf(distanceMeters: Double, duration: Duration): Duration?
 - 구간의 **마지막 지점 시각 기준으로 30초(`CURRENT_PACE_WINDOW`) 안의 지점들**만 뒤에서부터 모아 페이스를 계산합니다.
 - 평균 페이스는 전체 값이라 천천히 바뀌고, 현재 페이스는 속도를 바꾸면 바로 반영됩니다.
 - 지점이 2개 미만이거나 그 사이 거리가 20m 미만이면 `null`입니다.
+
+### 누적 통계: `List<RunningSummary>.totals(since)` (#38)
+
+기록 탭 위쪽 누적 기록 카드의 값입니다. 기록 탭이 이미 읽는 요약 목록(`RunningSummary`)으로 계산하므로 DB 를 바꾸지 않고, 기록을 저장하거나 지우면 바로 다시 계산됩니다.
+
+- 기간(`StatsPeriod`): 전체 / 이번 달 / 이번 주. `startOf(now)`로 기간이 시작하는 시각을 구하고, **시작 시각(`startedAt`)이 그 이후인 기록**만 셉니다.
+  - 이번 주는 **월요일 0시**, 이번 달은 1일 0시부터입니다. 최근 7일·30일이 아니라 달력 기준입니다.
+  - 날짜 경계는 기기 시간대 기준입니다. minSdk 24 라 `java.time` 대신 `Calendar`로 계산합니다.
+  - 지난 주·지난 달을 넘겨 보는 기능은 없습니다.
+- `RunningTotals`: 횟수, 총 거리, 총 시간(일시정지 제외 `duration`의 합)
+- 평균 페이스: **총 시간 ÷ 총 거리**(`paceOf(총 거리, 총 시간)`)입니다. 기록마다의 페이스를 평균 내면 짧은 기록 하나가 긴 기록과 같은 무게를 가지기 때문입니다. 총 거리가 20m 미만이면 `null`입니다.
 
 ## GPS 노이즈 필터: `LocationNoiseFilter`
 

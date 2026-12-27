@@ -1,7 +1,10 @@
 package com.beeeam.feature.history
 
 import com.beeeam.domain.model.IntervalSession
+import com.beeeam.domain.model.IntervalTotals
 import com.beeeam.domain.model.RunningSummary
+import com.beeeam.domain.model.RunningTotals
+import com.beeeam.domain.model.StatsPeriod
 import com.slack.circuit.runtime.CircuitUiEvent
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.screen.ParcelableScreen
@@ -15,6 +18,10 @@ data object HistoryScreen : ParcelableScreen {
      * @property kind 지금 보고 있는 기록 종류.
      * @property runningSort 러닝 기록의 정렬 기준.
      * @property intervalSort 인터벌 기록의 정렬 기준.
+     * @property runningStatsPeriod 러닝 누적 기록의 기간.
+     * @property intervalStatsPeriod 인터벌 누적 기록의 기간.
+     * @property runningTotals [runningStatsPeriod] 동안의 러닝 누적 기록. 처음 불러오는 중이면 null.
+     * @property intervalTotals [intervalStatsPeriod] 동안의 인터벌 누적 기록. 처음 불러오는 중이면 null.
      * @property runningRecords 마친 러닝 기록의 요약([runningSort] 순서). 처음 불러오는 중이면 null.
      * @property intervalRecords 마친 인터벌 기록([intervalSort] 순서). 처음 불러오는 중이면 null.
      * @property isRefreshing 당겨서 새로고침해 DB 를 다시 읽는 중인지 여부.
@@ -25,6 +32,10 @@ data object HistoryScreen : ParcelableScreen {
         val kind: HistoryKind,
         val runningSort: RunningSort,
         val intervalSort: IntervalSort,
+        val runningStatsPeriod: StatsPeriod,
+        val intervalStatsPeriod: StatsPeriod,
+        val runningTotals: RunningTotals?,
+        val intervalTotals: IntervalTotals?,
         val runningRecords: List<RunningSummary>?,
         val intervalRecords: List<IntervalSession>?,
         val isRefreshing: Boolean,
@@ -42,6 +53,9 @@ data object HistoryScreen : ParcelableScreen {
 
         /** 인터벌 기록의 정렬 기준을 바꾼다. */
         data class IntervalSortSelected(val sort: IntervalSort) : Event
+
+        /** 누적 기록 카드의 기간을 바꾼다. 러닝과 인터벌은 따로 기억한다. */
+        data class StatsPeriodSelected(val kind: HistoryKind, val period: StatsPeriod) : Event
 
         /** 목록을 아래로 당겨 DB 에서 다시 읽는다. */
         data object Refresh : Event

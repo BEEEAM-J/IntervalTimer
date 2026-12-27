@@ -40,7 +40,9 @@ import com.beeeam.feature.history.HistoryScreen.State
 import com.beeeam.feature.history.component.DeleteFailureSnackbarEffect
 import com.beeeam.feature.history.component.DeleteIntervalRecordDialog
 import com.beeeam.feature.history.component.DeleteRunningRecordDialog
+import com.beeeam.feature.history.component.IntervalStatsCard
 import com.beeeam.feature.history.component.RecordListHeader
+import com.beeeam.feature.history.component.RunningStatsCard
 import com.beeeam.feature.util.AccentOrange
 import com.beeeam.feature.util.AppTheme
 import com.beeeam.feature.util.DarkBackground
@@ -104,6 +106,14 @@ private fun Content(state: State) {
                     onRecordClick = { state.eventSink(Event.RunningRecordClicked(it)) },
                     onDelete = { state.eventSink(Event.DeleteClicked(DeleteTarget(HistoryKind.RUNNING, it))) },
                     header = {
+                        state.runningTotals?.let { totals ->
+                            RunningStatsCard(
+                                totals = totals,
+                                period = state.runningStatsPeriod,
+                                onPeriodSelect = { state.eventSink(Event.StatsPeriodSelected(HistoryKind.RUNNING, it)) },
+                                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                            )
+                        }
                         RecordListHeader(
                             options = RunningSort.entries.map { it to stringResource(it.labelRes) },
                             selected = state.runningSort,
@@ -116,6 +126,14 @@ private fun Content(state: State) {
                     records = state.intervalRecords,
                     onDelete = { state.eventSink(Event.DeleteClicked(DeleteTarget(HistoryKind.INTERVAL, it))) },
                     header = {
+                        state.intervalTotals?.let { totals ->
+                            IntervalStatsCard(
+                                totals = totals,
+                                period = state.intervalStatsPeriod,
+                                onPeriodSelect = { state.eventSink(Event.StatsPeriodSelected(HistoryKind.INTERVAL, it)) },
+                                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
+                            )
+                        }
                         RecordListHeader(
                             options = IntervalSort.entries.map { it to stringResource(it.labelRes) },
                             selected = state.intervalSort,
