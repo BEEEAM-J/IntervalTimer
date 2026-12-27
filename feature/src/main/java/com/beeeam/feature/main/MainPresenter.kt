@@ -23,7 +23,8 @@ class MainPresenter(
 ) : Presenter<MainScreen.State> {
     @Composable
     override fun present(): MainScreen.State {
-        var selectedTab by rememberSaveable { mutableStateOf(MainTab.TIMER) }
+        // 앱을 새로 켜면 러닝 탭부터 보여 준다. 화면 회전이나 프로세스 복원 때는 rememberSaveable 이 마지막 탭을 되살린다.
+        var selectedTab by rememberSaveable { mutableStateOf(MainTab.RECORD) }
         return MainScreen.State(
             tabs = MainTab.entries,
             selectedTab = selectedTab,

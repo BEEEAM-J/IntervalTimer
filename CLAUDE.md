@@ -54,7 +54,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `TrackingNotification`: 기록 중 알림(거리, 경과 시간)
     - Service 는 생성자 주입을 쓸 수 없으므로 `onCreate()` 첫 줄에서 `appGraph.inject(this)`로 `@Inject` 필드를 채웁니다.
 - `:feature` (`com.beeeam.feature`): 화면 단위 Circuit Screen / Presenter / Ui
-  - `main/`: 바텀바로 탭을 전환하는 메인 화면 (`MainScreen`, `MainTab`). 바텀바(`component/MainBottomBar`)는 아이콘만 있는 알약 모양이고, 선택된 탭을 주황색 원으로 표시합니다. 누르면 바가 커지고, 누른 채로 밀면 주황 원이 손가락 아래 탭을 따라가며, 손을 뗄 때 그 탭을 선택합니다(지나가는 탭마다 화면을 바꾸지 않음). 터치는 바 전체가 받고, 탭 아이콘에는 TalkBack용 semantics만 둡니다.
+  - `main/`: 바텀바로 탭을 전환하는 메인 화면 (`MainScreen`, `MainTab`). 앱을 새로 켜면 러닝 탭(`MainTab.RECORD`)부터 보여 줍니다. 바텀바(`component/MainBottomBar`)는 아이콘만 있는 알약 모양이고, 선택된 탭을 주황색 원으로 표시합니다. 누르면 바가 커지고, 누른 채로 밀면 주황 원이 손가락 아래 탭을 따라가며, 손을 뗄 때 그 탭을 선택합니다(지나가는 탭마다 화면을 바꾸지 않음). 터치는 바 전체가 받고, 탭 아이콘에는 TalkBack용 semantics만 둡니다.
     - 탭 화면은 `MainUi` 안의 `CircuitContent`로 그려져 자기 navigator 가 없습니다. 탭 화면의 이동 요청은 `onNavEvent` → `Event.ChildNav`로 메인 화면에 올리고, `MainPresenter`가 루트 navigator 로 처리합니다.
   - `timer/`: 인터벌 타이머 화면 (설정 → 준비 카운트다운 → 진행 → 완료). v2 디자인(어두운 화면)이 적용되어 `AppTheme`으로 감쌉니다.
     - 설정 화면은 세트·운동·휴식 카드(`component/SettingItem`)의 -/+ 버튼(`component/StepperButton`, 누르고 있으면 반복)으로 값을 바꾸고, 값을 누르면 휠(`WheelPicker`, `DurationPicker`)이 펼쳐집니다.
