@@ -21,12 +21,26 @@ import com.beeeam.feature.util.DarkTextSecondary
 /** 작은 이름 아래에 값을 크게 보여주는 어두운 카드. 값은 [content] 로 직접 그린다. */
 @Composable
 internal fun InfoCard(label: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    InfoCard(
+        modifier = modifier,
+        title = { Text(text = label, color = DarkTextSecondary, fontSize = 13.sp) },
+        content = content,
+    )
+}
+
+/** 이름 자리를 [title] 로 직접 그리는 [InfoCard]. 이름 앞에 색 점을 붙일 때 쓴다. */
+@Composable
+internal fun InfoCard(
+    title: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(shape = RoundedCornerShape(24.dp), color = DarkCard, modifier = modifier) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(text = label, color = DarkTextSecondary, fontSize = 13.sp)
+            title()
             content()
         }
     }
