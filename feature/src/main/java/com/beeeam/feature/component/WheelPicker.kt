@@ -27,8 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.beeeam.feature.util.AccentOrange
-import com.beeeam.feature.util.SetupTextSecondary
+import com.beeeam.feature.util.DarkTextSecondary
 import com.beeeam.feature.util.unitValueText
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -101,15 +100,14 @@ internal fun WheelPicker(
                             parts = listOf(format(item) to " $unit"),
                             numberStyle = SpanStyle(
                                 fontSize = if (selected) 20.sp else 16.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                fontFeatureSettings = "tnum",
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
                             ),
                             unitStyle = SpanStyle(
                                 fontSize = if (selected) 16.sp else 12.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = FontWeight.SemiBold,
                             ),
                         ),
-                        color = if (selected) accent else SetupTextSecondary.copy(alpha = 0.3f),
+                        color = if (selected) accent else DarkTextSecondary.copy(alpha = 0.5f),
                     )
                 }
             }

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.beeeam.feature.main.HideBottomBarEffect
 import com.beeeam.feature.timer.IntervalTimerScreen.State
+import com.beeeam.feature.util.AppTheme
+import com.beeeam.feature.util.LightStatusBarIconsEffect
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
 
@@ -15,9 +17,12 @@ fun IntervalTimerUi(state: State, modifier: Modifier = Modifier) {
     val session = state.session
     // 준비 중 / 운동 중에는 탭 이동을 막기 위해 바텀바를 숨긴다.
     HideBottomBarEffect(hidden = preparation != null || session != null)
-    when {
-        preparation != null -> TimerPreparingContent(preparation = preparation, eventSink = state.eventSink, modifier = modifier)
-        session != null -> TimerRunningContent(session = session, eventSink = state.eventSink, modifier = modifier)
-        else -> TimerSetupContent(state = state, modifier = modifier)
+    LightStatusBarIconsEffect()
+    AppTheme {
+        when {
+            preparation != null -> TimerPreparingContent(preparation = preparation, eventSink = state.eventSink, modifier = modifier)
+            session != null -> TimerRunningContent(session = session, eventSink = state.eventSink, modifier = modifier)
+            else -> TimerSetupContent(state = state, modifier = modifier)
+        }
     }
 }

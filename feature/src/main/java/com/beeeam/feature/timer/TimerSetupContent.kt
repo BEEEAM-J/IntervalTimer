@@ -1,24 +1,17 @@
 package com.beeeam.feature.timer
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,27 +20,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.beeeam.feature.R
 import com.beeeam.feature.component.DurationPicker
+import com.beeeam.feature.component.PillButton
 import com.beeeam.feature.component.SettingItem
 import com.beeeam.feature.component.WheelPicker
 import com.beeeam.feature.timer.IntervalTimerScreen.Event
 import com.beeeam.feature.timer.IntervalTimerScreen.State
 import com.beeeam.feature.timer.component.TotalDurationSection
 import com.beeeam.feature.util.AccentOrange
+import com.beeeam.feature.util.AccentOrangeBorder
+import com.beeeam.feature.util.AccentOrangeDim
+import com.beeeam.feature.util.AppTheme
+import com.beeeam.feature.util.DURATION_STEP_SECONDS
+import com.beeeam.feature.util.DarkBackground
 import com.beeeam.feature.util.REST_MINUTES_VALUES
-import com.beeeam.feature.util.RestColor
+import com.beeeam.feature.util.REST_SECONDS_RANGE
+import com.beeeam.feature.util.RestCyan
+import com.beeeam.feature.util.SETS_RANGE
 import com.beeeam.feature.util.SETS_VALUES
-import com.beeeam.feature.util.SetupBackground
 import com.beeeam.feature.util.WORK_MINUTES_VALUES
-import com.beeeam.feature.util.WorkColor
-import com.beeeam.feature.util.durationParts
+import com.beeeam.feature.util.WORK_SECONDS_RANGE
+import com.beeeam.feature.util.toElapsedText
 import kotlin.time.Duration.Companion.seconds
 
 /** 세트 수, 운동/휴식 시간을 설정하는 화면. */
@@ -57,96 +54,116 @@ internal fun TimerSetupContent(state: State, modifier: Modifier = Modifier) {
     var expanded by rememberSaveable { mutableStateOf<SetupField?>(null) }
     val toggle = { field: SetupField -> expanded = if (expanded == field) null else field }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(SetupBackground)
+            .background(DarkBackground)
             // 다른 요소가 소비하지 않은 터치(= Picker 영역 바깥)가 발생하면 Picker 를 접는다.
-            .pointerInput(Unit) { detectTapGestures(onTap = { expanded = null }) }
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+            .pointerInput(Unit) { detectTapGestures(onTap = { expanded = null }) },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SettingItem(
-                iconRes = R.drawable.ic_repeat,
-                accent = AccentOrange,
-                title = stringResource(R.string.timer_sets_label),
-                description = stringResource(R.string.timer_sets_description),
-                valueParts = listOf(state.sets to stringResource(R.string.timer_sets_suffix)),
-                expanded = expanded == SetupField.SETS,
-                onClick = { toggle(SetupField.SETS) },
-            ) {
-                WheelPicker(
-                    value = state.sets,
-                    onValueChange = { state.eventSink(Event.SetsChanged(it)) },
-                    values = SETS_VALUES,
-                    unit = stringResource(R.string.timer_sets_suffix),
-                    accent = AccentOrange,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            SettingItem(
-                iconRes = R.drawable.ic_tab_record,
-                accent = WorkColor,
-                title = stringResource(R.string.timer_work_label),
-                description = stringResource(R.string.timer_work_description),
-                chip = stringResource(R.string.timer_work_chip),
-                valueParts = durationParts(state.workSeconds),
-                expanded = expanded == SetupField.WORK,
-                onClick = { toggle(SetupField.WORK) },
-            ) {
-                DurationPicker(
-                    totalSeconds = state.workSeconds,
-                    onTotalSecondsChange = { state.eventSink(Event.WorkSecondsChanged(it)) },
-                    accent = WorkColor,
-                    minuteValues = WORK_MINUTES_VALUES,
-                )
-            }
-            SettingItem(
-                iconRes = R.drawable.ic_snooze,
-                accent = RestColor,
-                title = stringResource(R.string.timer_rest_label),
-                description = stringResource(R.string.timer_rest_description),
-                chip = stringResource(R.string.timer_rest_chip),
-                valueParts = durationParts(state.restSeconds),
-                expanded = expanded == SetupField.REST,
-                onClick = { toggle(SetupField.REST) },
-            ) {
-                DurationPicker(
-                    totalSeconds = state.restSeconds,
-                    onTotalSecondsChange = { state.eventSink(Event.RestSecondsChanged(it)) },
-                    accent = RestColor,
-                    minuteValues = REST_MINUTES_VALUES,
-                )
-            }
-        }
-        TotalDurationSection(state = state)
-        Button(
-            onClick = { state.eventSink(Event.Start) },
-            enabled = state.canStart,
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentOrange, contentColor = Color.White),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
+                .verticalScroll(rememberScrollState())
+                // 남는 높이는 카드 사이의 여백으로 나누고, Picker 를 펼치거나 화면이 작아 넘치면 스크롤한다.
+                .heightIn(min = maxHeight)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_play_arrow),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
+            TotalDurationSection(state = state)
+            SettingItems(
+                state = state,
+                expanded = expanded,
+                onItemClick = toggle,
+                modifier = Modifier.padding(vertical = 16.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = stringResource(R.string.timer_start), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            PillButton(
+                iconRes = R.drawable.ic_play_arrow,
+                text = stringResource(R.string.timer_start),
+                onClick = { state.eventSink(Event.Start) },
+                enabled = state.canStart,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
 
-@Preview(showBackground = true)
+@Composable
+private fun SettingItems(
+    state: State,
+    expanded: SetupField?,
+    onItemClick: (SetupField) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val onSetsChange = { value: Int -> state.eventSink(Event.SetsChanged(value)) }
+    val onWorkChange = { value: Int -> state.eventSink(Event.WorkSecondsChanged(value)) }
+    val onRestChange = { value: Int -> state.eventSink(Event.RestSecondsChanged(value)) }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SettingItem(
+            title = stringResource(R.string.timer_sets_label),
+            value = state.sets.toString(),
+            unit = stringResource(R.string.timer_sets_suffix),
+            expanded = expanded == SetupField.SETS,
+            onClick = { onItemClick(SetupField.SETS) },
+            onDecrease = stepAction(state.sets, -1, SETS_RANGE, onSetsChange),
+            onIncrease = stepAction(state.sets, 1, SETS_RANGE, onSetsChange),
+        ) {
+            WheelPicker(
+                value = state.sets,
+                onValueChange = onSetsChange,
+                values = SETS_VALUES,
+                unit = stringResource(R.string.timer_sets_suffix),
+                accent = Color.White,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        SettingItem(
+            title = stringResource(R.string.timer_work_label),
+            value = state.workSeconds.seconds.toElapsedText(),
+            accent = AccentOrange,
+            buttonContainer = AccentOrangeDim,
+            border = BorderStroke(1.dp, AccentOrangeBorder),
+            expanded = expanded == SetupField.WORK,
+            onClick = { onItemClick(SetupField.WORK) },
+            onDecrease = stepAction(state.workSeconds, -DURATION_STEP_SECONDS, WORK_SECONDS_RANGE, onWorkChange),
+            onIncrease = stepAction(state.workSeconds, DURATION_STEP_SECONDS, WORK_SECONDS_RANGE, onWorkChange),
+        ) {
+            DurationPicker(
+                totalSeconds = state.workSeconds,
+                onTotalSecondsChange = onWorkChange,
+                accent = AccentOrange,
+                minuteValues = WORK_MINUTES_VALUES,
+            )
+        }
+        SettingItem(
+            title = stringResource(R.string.timer_rest_label),
+            value = state.restSeconds.seconds.toElapsedText(),
+            accent = RestCyan,
+            expanded = expanded == SetupField.REST,
+            onClick = { onItemClick(SetupField.REST) },
+            onDecrease = stepAction(state.restSeconds, -DURATION_STEP_SECONDS, REST_SECONDS_RANGE, onRestChange),
+            onIncrease = stepAction(state.restSeconds, DURATION_STEP_SECONDS, REST_SECONDS_RANGE, onRestChange),
+        ) {
+            DurationPicker(
+                totalSeconds = state.restSeconds,
+                onTotalSecondsChange = onRestChange,
+                accent = RestCyan,
+                minuteValues = REST_MINUTES_VALUES,
+            )
+        }
+    }
+}
+
+/** [value] 를 [step] 만큼 바꾸는 동작. 바꾼 값이 [range] 를 벗어나면 버튼을 막을 수 있도록 null. */
+private fun stepAction(value: Int, step: Int, range: IntRange, onChange: (Int) -> Unit): (() -> Unit)? {
+    val next = value + step
+    return if (next in range) ({ onChange(next) }) else null
+}
+
+@Preview(showBackground = true, heightDp = 780)
 @Composable
 private fun TimerSetupContentPreview() {
-    MaterialTheme {
+    AppTheme {
         TimerSetupContent(
             State(
                 sets = 5,
