@@ -1,41 +1,47 @@
 package com.beeeam.feature.record.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beeeam.domain.model.RunningStats
 import com.beeeam.feature.R
+import com.beeeam.feature.component.InfoCard
+import com.beeeam.feature.component.InfoValue
+import com.beeeam.feature.timer.component.PhaseLabel
 import com.beeeam.feature.util.AccentOrange
-import com.beeeam.feature.util.AccentOrangeContainer
-import com.beeeam.feature.util.SetupTextPrimary
-import com.beeeam.feature.util.SetupTextSecondary
+import com.beeeam.feature.util.AccentOrangeBorder
+import com.beeeam.feature.util.AccentOrangeDim
+import com.beeeam.feature.util.DarkCard
+import com.beeeam.feature.util.DarkCardHigh
+import com.beeeam.feature.util.DarkTextSecondary
 import com.beeeam.feature.util.paceText
 import com.beeeam.feature.util.toElapsedText
-import com.beeeam.feature.util.unitValueText
 import kotlin.time.Duration
 
 /** 러닝 중과 일시정지 중의 통계. 페이스는 최근 30초 기준이다. */
 @Composable
-internal fun LiveStats(stats: RunningStats, modifier: Modifier = Modifier) {
+internal fun LiveStats(stats: RunningStats, isPaused: Boolean, modifier: Modifier = Modifier) {
     StatCards(
         distanceLabel = stringResource(R.string.record_stat_current_distance),
         distanceMeters = stats.distanceMeters,
+        status = if (isPaused) TrackingStatus.PAUSED else TrackingStatus.RUNNING,
         paceLabel = stringResource(R.string.record_stat_current_pace),
         pace = stats.currentPace,
         timeLabel = stringResource(R.string.record_stat_current_time),
@@ -50,6 +56,7 @@ internal fun FinishedStats(stats: RunningStats, modifier: Modifier = Modifier) {
     StatCards(
         distanceLabel = stringResource(R.string.record_stat_distance),
         distanceMeters = stats.distanceMeters,
+        status = TrackingStatus.COMPLETE,
         paceLabel = stringResource(R.string.record_stat_pace),
         pace = stats.averagePace,
         timeLabel = stringResource(R.string.record_stat_time),
@@ -58,10 +65,18 @@ internal fun FinishedStats(stats: RunningStats, modifier: Modifier = Modifier) {
     )
 }
 
+/** 거리 카드의 배지로 보여 주는 기록 상태. 일시 정지만 주황 대신 무채색으로 그려 기록이 멈춰 있음을 알린다. */
+private enum class TrackingStatus(val labelRes: Int, val isActive: Boolean) {
+    RUNNING(R.string.record_status_running, true),
+    PAUSED(R.string.record_status_paused, false),
+    COMPLETE(R.string.record_status_complete, true),
+}
+
 @Composable
 private fun StatCards(
     distanceLabel: String,
     distanceMeters: Double,
+    status: TrackingStatus,
     paceLabel: String,
     pace: Duration?,
     timeLabel: String,
@@ -69,75 +84,68 @@ private fun StatCards(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DistanceCard(label = distanceLabel, meters = distanceMeters)
+        DistanceCard(label = distanceLabel, meters = distanceMeters, status = status)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard(
-                label = paceLabel,
-                value = unitValueText(
-                    parts = listOf(paceText(pace) to " " + stringResource(R.string.record_pace_unit)),
-                    numberStyle = SpanStyle(),
-                    unitStyle = SpanStyle(color = SetupTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Normal),
-                ),
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(label = timeLabel, value = AnnotatedString(time.toElapsedText()), modifier = Modifier.weight(1f))
+            InfoCard(label = paceLabel, modifier = Modifier.weight(1f)) {
+                InfoValue(
+                    value = paceText(pace),
+                    suffix = stringResource(R.string.record_pace_unit),
+                    fontSize = SubStatFontSize,
+                )
+            }
+            InfoCard(label = timeLabel, modifier = Modifier.weight(1f)) {
+                InfoValue(value = time.toElapsedText(), fontSize = SubStatFontSize)
+            }
+        }
+    }
+}
+
+/** 반으로 나뉜 카드에서 10'00" 같은 긴 페이스나 1시간 넘는 시간도 단위까지 잘리지 않게 거리보다 작은 크기를 쓴다. */
+private val SubStatFontSize = 30.sp
+
+@Composable
+private fun DistanceCard(label: String, meters: Double, status: TrackingStatus) {
+    val accent by animateColorAsState(
+        targetValue = if (status.isActive) AccentOrange else DarkTextSecondary,
+        label = "distanceAccent",
+    )
+    // 일시 정지 중에는 테두리를 서서히 지워 카드가 꺼진 것처럼 보이게 한다.
+    val border by animateColorAsState(
+        targetValue = if (status.isActive) AccentOrangeBorder else AccentOrangeBorder.copy(alpha = 0f),
+        label = "distanceBorder",
+    )
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = DarkCard,
+        border = BorderStroke(1.dp, border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                PhaseLabel(text = label, color = accent, fontSize = 13.sp)
+                InfoValue(
+                    value = stringResource(R.string.record_distance_number, meters / 1000),
+                    suffix = stringResource(R.string.record_distance_unit),
+                    fontSize = 48.sp,
+                )
+            }
+            StatusBadge(status = status)
         }
     }
 }
 
 @Composable
-private fun DistanceCard(label: String, meters: Double) {
-    Row(
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+private fun StatusBadge(status: TrackingStatus) {
+    Text(
+        text = stringResource(status.labelRes),
+        color = if (status.isActive) AccentOrange else DarkTextSecondary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold,
         modifier = Modifier
-            .fillMaxWidth()
-            .background(AccentOrangeContainer, CardShape)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-    ) {
-        Text(text = label, color = SetupTextSecondary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            text = unitValueText(
-                parts = listOf(
-                    stringResource(R.string.record_distance_number, meters / 1000) to
-                        " " + stringResource(R.string.record_distance_unit),
-                ),
-                numberStyle = SpanStyle(fontSize = 44.sp),
-                unitStyle = SpanStyle(fontSize = 16.sp),
-            ),
-            color = AccentOrange,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            style = NumberStyle,
-        )
-    }
+            .background(if (status.isActive) AccentOrangeDim else DarkCardHigh, CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
-
-@Composable
-private fun StatCard(label: String, value: AnnotatedString, modifier: Modifier = Modifier) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier
-            .background(StatCardColor, CardShape)
-            .padding(horizontal = 8.dp, vertical = 14.dp),
-    ) {
-        Text(text = label, color = SetupTextSecondary, fontSize = 12.sp)
-        Text(
-            text = value,
-            color = SetupTextPrimary,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            style = NumberStyle,
-        )
-    }
-}
-
-private val CardShape = RoundedCornerShape(14.dp)
-
-// 종료 버튼(NeutralContainer)보다 옅어야 누를 수 없는 카드로 보인다.
-private val StatCardColor = Color(0xFFF5F3F3)
-
-// 숫자 폭을 고정해 값이 바뀔 때 글자가 흔들리지 않게 한다.
-private val NumberStyle = TextStyle(fontFeatureSettings = "tnum")

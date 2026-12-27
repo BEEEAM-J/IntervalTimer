@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.beeeam.domain.model.GeoPoint
 import com.beeeam.domain.model.LocationPoint
 import com.beeeam.feature.util.AccentOrange
-import com.beeeam.feature.util.WorkColor
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
@@ -31,11 +30,11 @@ import com.google.maps.android.compose.rememberUpdatedMarkerState
  * 구간마다 선을 따로 그려서, 일시정지한 사이(이전 구간의 끝 → 다음 구간의 처음)는 이어지지 않고 끊겨 보인다.
  * 지점이 하나뿐이라 선이 그려지지 않는 기록도 어디서 기록했는지 보이도록 시작점에는 항상 점을 찍는다.
  *
- * @param endColor 끝점의 색. 러닝 중처럼 끝점 대신 현재 위치를 따로 표시할 때는 null.
+ * @param showEnd 끝점을 표시할지 여부. 러닝 중처럼 끝점 대신 현재 위치를 따로 표시할 때는 false.
  */
 @Composable
 @GoogleMapComposable
-internal fun RouteOverlay(segments: List<List<LocationPoint>>, endColor: Color?) {
+internal fun RouteOverlay(segments: List<List<LocationPoint>>, showEnd: Boolean) {
     segments.forEach { segment ->
         val line = remember(segment) { segment.map { it.point.toLatLng() } }
         Polyline(points = line, color = AccentOrange, width = ROUTE_WIDTH)
@@ -43,8 +42,8 @@ internal fun RouteOverlay(segments: List<List<LocationPoint>>, endColor: Color?)
     val start = segments.firstNotNullOfOrNull { it.firstOrNull() } ?: return
     val end = segments.last { it.isNotEmpty() }.last()
     // 끝점을 먼저 그려서, 지점이 하나뿐이거나 출발한 곳으로 돌아온 경우에도 시작 표시가 위에 보이게 한다.
-    if (endColor != null && end != start) RoutePoint(position = end.point.toLatLng(), color = endColor)
-    RoutePoint(position = start.point.toLatLng(), color = WorkColor)
+    if (showEnd && end != start) EndPoint(position = end.point.toLatLng())
+    RoutePoint(position = start.point.toLatLng(), color = StartColor)
 }
 
 /** 확대 정도와 상관없이 같은 크기로 보이는 경로 위의 점. */
@@ -58,15 +57,25 @@ private fun RoutePoint(position: LatLng, color: Color) {
 @Composable
 @GoogleMapComposable
 internal fun CurrentLocationPoint(position: LatLng) {
-    MarkerComposable(state = rememberUpdatedMarkerState(position), anchor = CenterAnchor, zIndex = 1f) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(HALO_SIZE)
-                .background(AccentOrange.copy(alpha = 0.25f), CircleShape),
-        ) {
-            Dot(AccentOrange)
-        }
+    MarkerComposable(state = rememberUpdatedMarkerState(position), anchor = CenterAnchor, zIndex = 1f) { HaloDot() }
+}
+
+/** 경로의 끝점. 달리다 멈춘 곳이라 러닝 중의 현재 위치와 같은 모양으로 그린다. */
+@Composable
+@GoogleMapComposable
+private fun EndPoint(position: LatLng) {
+    MarkerComposable(state = rememberUpdatedMarkerState(position), anchor = CenterAnchor) { HaloDot() }
+}
+
+@Composable
+private fun HaloDot() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(HALO_SIZE)
+            .background(AccentOrange.copy(alpha = 0.25f), CircleShape),
+    ) {
+        Dot(AccentOrange)
     }
 }
 
@@ -102,6 +111,9 @@ internal fun GeoPoint.toLatLng() = LatLng(latitude, longitude)
 internal val RoutePadding = 48.dp
 
 private val CenterAnchor = Offset(0.5f, 0.5f)
+
+// 주황색 경로선 위에서도 출발점이 구분되도록 검정에 가까운 색으로 찍는다.
+private val StartColor = Color(0xFF18181B)
 private const val ROUTE_WIDTH = 12f
 private const val ROUTE_MAX_ZOOM = 17f
 private val POINT_SIZE = 16.dp

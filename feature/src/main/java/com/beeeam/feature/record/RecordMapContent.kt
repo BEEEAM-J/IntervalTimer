@@ -120,7 +120,7 @@ internal fun RecordMapContent(
                 // 패널에 가려지는 만큼 비워, 구글 로고가 가려지지 않게 한다.
                 contentPadding = PaddingValues(bottom = TrackingPanelCorner),
             ) {
-                RouteOverlay(segments = route, endColor = if (isFinished) AccentOrange else null)
+                RouteOverlay(segments = route, showEnd = isFinished)
                 // 완료 화면에서는 경로의 끝점을 보여 주므로, 경로가 있으면 현재 위치는 따로 표시하지 않는다.
                 if (currentPoint != null && !(isFinished && route.isNotEmpty())) {
                     CurrentLocationPoint(position = currentPoint.toLatLng())

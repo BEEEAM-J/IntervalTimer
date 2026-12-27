@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +47,10 @@ internal fun InfoCard(
     }
 }
 
-/** [InfoCard] 의 값. 숫자는 크게, 뒤에 붙는 [suffix] 는 작고 흐리게 그린다. (2 / 5, 5 세트) */
+/** [InfoCard] 의 값. 숫자는 크게, 뒤에 붙는 [suffix] 는 작고 흐리게 그린다. (2 / 5, 5 세트)
+ *
+ * 좁은 화면이나 큰 글꼴에서도 단위까지 보이도록, 자리가 모자라면 값 글자를 [fontSize] 에서 줄인다.
+ */
 @Composable
 internal fun InfoValue(
     value: String,
@@ -62,7 +66,10 @@ internal fun InfoValue(
             fontSize = fontSize,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
+            autoSize = TextAutoSize.StepBased(minFontSize = MinValueFontSize, maxFontSize = fontSize),
+            modifier = Modifier
+                .alignByBaseline()
+                .weight(1f, fill = false),
         )
         if (suffix != null) {
             Text(
@@ -77,3 +84,6 @@ internal fun InfoValue(
         }
     }
 }
+
+/** 값 글자를 줄일 때의 하한. 이보다 작으면 카드의 큰 숫자 느낌이 사라진다. */
+private val MinValueFontSize = 18.sp

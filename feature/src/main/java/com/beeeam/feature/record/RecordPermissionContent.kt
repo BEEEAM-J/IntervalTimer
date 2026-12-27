@@ -1,5 +1,6 @@
 package com.beeeam.feature.record
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,23 +8,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.beeeam.feature.R
-import com.beeeam.feature.util.AccentOrange
-import com.beeeam.feature.util.SetupBackground
-import com.beeeam.feature.util.SetupTextPrimary
-import com.beeeam.feature.util.SetupTextSecondary
+import com.beeeam.feature.component.PillButton
+import com.beeeam.feature.util.DarkBackground
+import com.beeeam.feature.util.DarkTextSecondary
 
 /**
  * 위치 권한이 거부된 상태의 안내 화면.
@@ -40,33 +38,25 @@ internal fun RecordPermissionContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(DarkBackground)
             .padding(horizontal = 32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = stringResource(R.string.record_permission_title),
-            color = SetupTextPrimary,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
         )
         Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = description,
-            color = SetupTextSecondary,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
+        Text(text = description, color = DarkTextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(24.dp))
-        Button(
+        PillButton(
+            iconRes = R.drawable.ic_my_location,
+            text = buttonText,
             onClick = onClick,
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentOrange, contentColor = SetupBackground),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-        ) {
-            Text(text = buttonText, fontWeight = FontWeight.SemiBold)
-        }
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
