@@ -23,6 +23,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.beeeam.feature.R
 import com.beeeam.feature.record.RunningRecordScreen.Event
 import com.beeeam.feature.record.RunningRecordScreen.State
+import com.beeeam.feature.util.AppTheme
+import com.beeeam.feature.util.LightStatusBarIconsEffect
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.retained.rememberRetained
 import dev.zacsweers.metro.AppScope
@@ -90,27 +92,31 @@ fun RunningRecordUi(state: State, modifier: Modifier = Modifier) {
         onStopOrDispose { currentState.eventSink(Event.VisibilityChanged(isVisible = false)) }
     }
 
-    when (state.permission) {
-        LocationPermission.UNKNOWN -> Box(modifier = modifier.fillMaxSize())
-        LocationPermission.GRANTED -> RecordMapContent(
-            location = state.location,
-            tracking = state.tracking,
-            onStartTracking = ::startTracking,
-            eventSink = state.eventSink,
-            modifier = modifier,
-        )
-        LocationPermission.DENIED -> RecordPermissionContent(
-            description = stringResource(R.string.record_permission_denied_description),
-            buttonText = stringResource(R.string.record_permission_request),
-            onClick = { permissionLauncher.launch(LOCATION_PERMISSIONS) },
-            modifier = modifier,
-        )
-        LocationPermission.PERMANENTLY_DENIED -> RecordPermissionContent(
-            description = stringResource(R.string.record_permission_permanently_denied_description),
-            buttonText = stringResource(R.string.record_open_settings),
-            onClick = { context.openAppSettings() },
-            modifier = modifier,
-        )
+    // 지도 위아래(상태바, 패널)가 어두워서 상태바 아이콘을 밝게 둔다.
+    LightStatusBarIconsEffect()
+    AppTheme {
+        when (state.permission) {
+            LocationPermission.UNKNOWN -> Box(modifier = modifier.fillMaxSize())
+            LocationPermission.GRANTED -> RecordMapContent(
+                location = state.location,
+                tracking = state.tracking,
+                onStartTracking = ::startTracking,
+                eventSink = state.eventSink,
+                modifier = modifier,
+            )
+            LocationPermission.DENIED -> RecordPermissionContent(
+                description = stringResource(R.string.record_permission_denied_description),
+                buttonText = stringResource(R.string.record_permission_request),
+                onClick = { permissionLauncher.launch(LOCATION_PERMISSIONS) },
+                modifier = modifier,
+            )
+            LocationPermission.PERMANENTLY_DENIED -> RecordPermissionContent(
+                description = stringResource(R.string.record_permission_permanently_denied_description),
+                buttonText = stringResource(R.string.record_open_settings),
+                onClick = { context.openAppSettings() },
+                modifier = modifier,
+            )
+        }
     }
 }
 

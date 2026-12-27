@@ -45,6 +45,10 @@
     <string name="record_my_location">내 위치로 이동</string>
     <string name="record_retry">다시 시도</string>
 
+    <string name="record_ready">러닝을 시작할 준비가 되었어요</string>
+    <string name="record_status_running">RUNNING</string>
+    <string name="record_status_paused">PAUSED</string>
+    <string name="record_status_complete">COMPLETE</string>
     <string name="record_tracking_start">시작</string>
     <string name="record_tracking_pause">일시 정지</string>
     <string name="record_tracking_resume">재개</string>

@@ -33,8 +33,8 @@ fun MainUi(state: MainScreen.State, modifier: Modifier = Modifier) {
     LightNavigationBarIconsEffect()
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        // 상태바 뒤에 보이는 배경. 러닝·기록 탭은 아직 밝은 디자인이라 타이머 탭에서만 어둡게 한다.
-        containerColor = if (state.selectedTab == MainTab.TIMER) DarkBackground else MaterialTheme.colorScheme.background,
+        // 상태바 뒤에 보이는 배경. 기록 탭은 아직 밝은 디자인이라 그 탭에서만 밝게 둔다.
+        containerColor = if (state.selectedTab == MainTab.HISTORY) MaterialTheme.colorScheme.background else DarkBackground,
         bottomBar = {
             AnimatedVisibility(visible = bottomBarVisible) {
                 MainBottomBar(

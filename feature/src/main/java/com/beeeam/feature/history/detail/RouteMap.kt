@@ -7,7 +7,6 @@ import com.beeeam.domain.model.LocationPoint
 import com.beeeam.feature.component.RouteOverlay
 import com.beeeam.feature.component.RoutePadding
 import com.beeeam.feature.component.moveToRoute
-import com.beeeam.feature.util.AccentOrangeDeep
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.rememberCameraPositionState
@@ -27,6 +26,6 @@ internal fun RouteMap(segments: List<List<LocationPoint>>, modifier: Modifier = 
         // 지도 크기가 정해진 뒤에야 경로에 맞춰 카메라를 옮길 수 있다.
         onMapLoaded = { cameraPositionState.moveToRoute(segments, paddingPx) },
     ) {
-        RouteOverlay(segments = segments, endColor = AccentOrangeDeep)
+        RouteOverlay(segments = segments, showEnd = true)
     }
 }

@@ -8,7 +8,6 @@ internal val NeutralContainer = Color(0xFFEFEDED)
 
 internal val AccentOrange = Color(0xFFFF5722)
 internal val AccentOrangeContainer = Color(0xFFFFECE6)
-internal val AccentOrangeDeep = Color(0xFFB02F00)
 internal val SetupBackground = Color(0xFFFBF9F9)
 internal val SetupTextPrimary = Color(0xFF1B1C1C)
 internal val SetupTextSecondary = Color(0xFF5B4039)
