@@ -1,4 +1,4 @@
-# IntervalTimer
+# Runpot
 
 세트 수와 운동/휴식 시간을 설정해 인터벌 운동을 진행하는 Android 타이머 앱 (러닝 측정, 인터벌·러닝 기록 저장, 기록 히스토리 포함)
 
@@ -44,7 +44,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 ## 프로젝트 구조
 패키지 루트는 `com.beeeam` 입니다.
 
-- `:app` (`com.beeeam.intervaltimer`): `Application`, `MainActivity`, Metro 의존성 그래프
+- `:app` (`com.beeeam.runpot`): `Application`, `MainActivity`, Metro 의존성 그래프
   - `MainActivity`: 루트 백스택(`rememberSaveableBackStack(MainScreen)`) + `NavigableCircuitContent`. 상세 화면 등은 이 백스택에 쌓여 탭과 바텀바를 덮고, 시스템 뒤로 가기로 닫힙니다.
   - `di/AppGraph.kt`: 플랫폼 무관 공통 그래프. `Circuit` 인스턴스를 제공 (KMP 전환 대비로 Android 타입에 의존하지 않음)
   - `di/AndroidAppGraph.kt`: 실제 `@DependencyGraph`. `Application`을 `Context`로 바인딩하고, Service 멤버 주입(`inject()`)을 제공
