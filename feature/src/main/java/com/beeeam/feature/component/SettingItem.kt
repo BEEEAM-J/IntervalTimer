@@ -1,8 +1,7 @@
 package com.beeeam.feature.component
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -17,130 +16,107 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.beeeam.feature.R
-import com.beeeam.feature.util.AccentOrange
-import com.beeeam.feature.util.SetupTextPrimary
-import com.beeeam.feature.util.SetupTextSecondary
-import com.beeeam.feature.util.SetupTextTertiary
-import com.beeeam.feature.util.unitValueText
+import com.beeeam.feature.util.DarkCard
+import com.beeeam.feature.util.DarkCardHigh
+import com.beeeam.feature.util.DarkTextSecondary
 
 /**
- * 아이콘, 제목, 설명과 현재 값을 보여주는 설정 카드. 터치하면 아래에 [picker] 를 펼친다.
+ * 이름과 현재 값, -/+ 버튼을 보여주는 설정 카드. 값을 누르면 아래에 [picker] 를 펼친다.
  *
- * @param accent 아이콘과 칩의 강조 색상.
- * @param accentText 칩 글자 색상. 강조 색상이 밝아 글자로 쓰기 어려울 때 지정한다.
- * @param valueParts 현재 값을 (숫자, 단위) 목록으로 나눈 것. (1분 30초 → [1 to 분, 30 to 초])
+ * @param value 현재 값. (5, 01:30)
+ * @param unit 값 옆에 작게 붙는 단위. 없으면 null.
+ * @param accent 이름 앞의 점과 이름, 버튼의 강조 색상. null 이면 점 없이 무채색으로 그린다.
+ * @param buttonContainer -/+ 버튼의 배경 색상.
+ * @param border 카드 테두리. 없으면 null.
+ * @param onDecrease 값을 한 단계 줄인다. 더 줄일 수 없으면 null.
+ * @param onIncrease 값을 한 단계 늘린다. 더 늘릴 수 없으면 null.
  * @param picker 펼쳤을 때 보여줄 Picker. 가운데 하이라이트 밴드 위에 가로로 배치된다.
  */
 @Composable
 internal fun SettingItem(
-    @DrawableRes iconRes: Int,
-    accent: Color,
     title: String,
-    description: String,
-    valueParts: List<Pair<Int, String>>,
+    value: String,
     expanded: Boolean,
     onClick: () -> Unit,
-    chip: String? = null,
-    accentText: Color = accent,
+    onDecrease: (() -> Unit)?,
+    onIncrease: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    accent: Color? = null,
+    buttonContainer: Color = DarkCardHigh,
+    border: BorderStroke? = null,
     picker: @Composable RowScope.() -> Unit,
 ) {
-    val valueColor = if (expanded) accent else SetupTextPrimary
-    val arrowRotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "arrowRotation")
-
+    val buttonColor = accent ?: Color.White
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        shadowElevation = if (expanded) 4.dp else 1.dp,
-        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = DarkCard,
+        border = border,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onClick)
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(accent.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(iconRes),
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 16.dp),
+                        .clickable(onClickLabel = stringResource(R.string.timer_open_picker), onClick = onClick)
+                        .padding(start = 20.dp, top = 16.dp, bottom = 12.dp),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    Title(title = title, accent = accent)
+                    Row {
                         Text(
-                            text = title,
-                            color = SetupTextPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = if (expanded) FontWeight.Bold else FontWeight.SemiBold,
+                            text = value,
+                            color = Color.White,
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            modifier = Modifier.alignByBaseline(),
                         )
-                        if (chip != null) {
+                        if (unit != null) {
                             Text(
-                                text = chip,
-                                color = accentText,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = unit,
+                                color = DarkTextSecondary,
+                                fontSize = 14.sp,
                                 modifier = Modifier
-                                    .background(accent.copy(alpha = 0.12f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    .alignByBaseline()
+                                    .padding(start = 8.dp),
                             )
                         }
                     }
-                    Text(
-                        text = description,
-                        color = SetupTextTertiary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                ) {
+                    StepperButton(
+                        iconRes = R.drawable.ic_remove,
+                        contentDescription = stringResource(R.string.timer_decrease, title),
+                        color = buttonColor,
+                        containerColor = buttonContainer,
+                        enabled = onDecrease != null,
+                        onStep = { onDecrease?.invoke() },
+                    )
+                    StepperButton(
+                        iconRes = R.drawable.ic_add,
+                        contentDescription = stringResource(R.string.timer_increase, title),
+                        color = buttonColor,
+                        containerColor = buttonContainer,
+                        enabled = onIncrease != null,
+                        onStep = { onIncrease?.invoke() },
                     )
                 }
-                Text(
-                    text = unitValueText(
-                        parts = valueParts.map { (value, unit) -> value.toString() to unit },
-                        numberStyle = SpanStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
-                        unitStyle = SpanStyle(fontSize = 14.sp),
-                    ),
-                    color = valueColor,
-                )
-                Icon(
-                    painter = painterResource(R.drawable.ic_keyboard_arrow_down),
-                    contentDescription = null,
-                    tint = valueColor,
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(20.dp)
-                        .rotate(arrowRotation),
-                )
             }
             AnimatedVisibility(visible = expanded) {
                 Box(
@@ -155,9 +131,8 @@ internal fun SettingItem(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp)
                             .height(PickerItemHeight)
-                            .background(valueColor.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                            .background(buttonContainer, RoundedCornerShape(16.dp)),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -169,5 +144,22 @@ internal fun SettingItem(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Title(title: String, accent: Color?) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (accent != null) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(accent, CircleShape),
+            )
+        }
+        Text(text = title, color = accent ?: DarkTextSecondary, fontSize = 14.sp)
     }
 }

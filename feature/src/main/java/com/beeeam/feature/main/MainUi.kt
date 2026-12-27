@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.beeeam.feature.main.component.MainBottomBar
+import com.beeeam.feature.util.DarkBackground
+import com.beeeam.feature.util.LightNavigationBarIconsEffect
 import com.slack.circuit.codegen.annotations.CircuitInject
 import com.slack.circuit.foundation.CircuitContent
 import com.slack.circuit.retained.rememberRetainedStateHolder
@@ -27,8 +29,12 @@ fun MainUi(state: MainScreen.State, modifier: Modifier = Modifier) {
     // 운동 중처럼 탭 이동을 막아야 하는 화면에서 바텀바를 숨긴다. (HideBottomBarEffect)
     var bottomBarVisible by remember { mutableStateOf(true) }
     val setBottomBarVisible = remember { { visible: Boolean -> bottomBarVisible = visible } }
+    // 어느 탭에서나 내비게이션 바 자리에 어두운 바텀바 배경이 깔린다.
+    LightNavigationBarIconsEffect()
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        // 상태바 뒤에 보이는 배경. 러닝·기록 탭은 아직 밝은 디자인이라 타이머 탭에서만 어둡게 한다.
+        containerColor = if (state.selectedTab == MainTab.TIMER) DarkBackground else MaterialTheme.colorScheme.background,
         bottomBar = {
             AnimatedVisibility(visible = bottomBarVisible) {
                 MainBottomBar(

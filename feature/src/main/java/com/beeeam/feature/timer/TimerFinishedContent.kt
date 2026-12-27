@@ -2,34 +2,20 @@ package com.beeeam.feature.timer
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,148 +24,129 @@ import androidx.compose.ui.unit.sp
 import com.beeeam.domain.model.Phase
 import com.beeeam.domain.model.TimerProgress
 import com.beeeam.feature.R
+import com.beeeam.feature.component.InfoCard
+import com.beeeam.feature.component.InfoValue
+import com.beeeam.feature.component.PillButton
 import com.beeeam.feature.timer.IntervalTimerScreen.Event
 import com.beeeam.feature.timer.IntervalTimerScreen.Session
-import com.beeeam.feature.timer.component.FinishedSummary
-import com.beeeam.feature.timer.component.TimerCard
-import com.beeeam.feature.util.FinishButtonBottom
-import com.beeeam.feature.util.FinishColor
-import com.beeeam.feature.util.FinishHighlight
-import com.beeeam.feature.util.OnFinishButton
-import com.beeeam.feature.util.SetupBackground
+import com.beeeam.feature.timer.component.PhaseLabel
+import com.beeeam.feature.util.AccentOrange
+import com.beeeam.feature.util.AccentOrangeBorder
+import com.beeeam.feature.util.AccentOrangeDim
+import com.beeeam.feature.util.AppTheme
+import com.beeeam.feature.util.DarkBackground
+import com.beeeam.feature.util.DarkCard
+import com.beeeam.feature.util.DarkTextSecondary
+import com.beeeam.feature.util.RestCyan
+import com.beeeam.feature.util.toElapsedText
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /** 모든 세트를 마친 화면. 이번 운동의 총 시간과 세트, 운동 / 휴식 구간 합계를 보여준다. */
 @Composable
 internal fun TimerFinishedContent(session: Session, eventSink: (Event) -> Unit, modifier: Modifier = Modifier) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(SetupBackground)
-            .padding(horizontal = 16.dp, vertical = 24.dp),
+            .background(DarkBackground)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TimerCard(color = FinishColor, lightOnLeft = false, modifier = Modifier.fillMaxSize()) {
-            FinishedHeader()
-            FinishBadge()
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                FinishedSummary(
-                    totalDuration = session.totalDuration,
-                    totalWorkDuration = session.totalWorkDuration,
-                    totalRestDuration = session.totalRestDuration,
-                )
-                DoneButton(onClick = { eventSink(Event.Stop) })
-            }
+        TotalCard(totalDuration = session.totalDuration, modifier = Modifier.weight(1f))
+        CompletedSetsCard(sets = session.totalSets)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PhaseTotalCard(
+                label = stringResource(R.string.timer_work_label),
+                color = AccentOrange,
+                total = session.totalWorkDuration,
+                modifier = Modifier.weight(1f),
+            )
+            PhaseTotalCard(
+                label = stringResource(R.string.timer_rest_label),
+                color = RestCyan,
+                total = session.totalRestDuration,
+                modifier = Modifier.weight(1f),
+            )
         }
+        PillButton(
+            iconRes = R.drawable.ic_check_bold,
+            text = stringResource(R.string.timer_confirm),
+            onClick = { eventSink(Event.Stop) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
+/** 화면 대부분을 차지하는 카드. 완료 배지와 총 운동 시간을 크게 보여준다. */
 @Composable
-private fun FinishedHeader() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(FinishHighlight.copy(alpha = 0.28f), FinishHighlight.copy(alpha = 0.12f))))
-                .border(1.dp, FinishHighlight.copy(alpha = 0.5f), CircleShape)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+private fun TotalCard(totalDuration: Duration, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = DarkCard,
+        border = BorderStroke(1.dp, AccentOrangeBorder),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_military_tech),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
+            Text(
+                // 이 화면은 모든 세트를 마쳤을 때만 보이므로 항상 100% 다. 중간에 그만두면 설정 화면으로 돌아간다.
+                text = stringResource(R.string.timer_finished_badge),
+                color = AccentOrange,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier
+                    .background(AccentOrangeDim, CircleShape)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
             Text(
-                text = stringResource(R.string.timer_finished_badge),
+                text = totalDuration.toElapsedText(),
                 color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.7.sp,
+                fontSize = 96.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.timer_total_duration_label),
+                color = DarkTextSecondary,
+                fontSize = 16.sp,
             )
         }
-        Text(
-            text = stringResource(R.string.timer_phase_finished),
-            color = Color.White,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 10.dp),
-        )
     }
 }
 
-/** 트로피와 "FINISH!" 를 담은 원형 배지. */
+/** 마친 세트 수. 이름은 왼쪽, 값은 오른쪽에 둔다. */
 @Composable
-private fun FinishBadge() {
-    Column(
-        modifier = Modifier
-            .padding(vertical = 16.dp)
-            .size(224.dp)
-            .background(Color.White.copy(alpha = 0.1f), CircleShape)
-            .border(2.dp, Color.White.copy(alpha = 0.2f), CircleShape),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_emoji_events),
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.9f),
-            modifier = Modifier.size(32.dp),
-        )
-        Text(
-            text = stringResource(R.string.timer_finished_hero),
-            color = Color.White,
-            fontSize = 48.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-        )
-        Text(
-            text = stringResource(R.string.timer_finished_hero_caption),
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-@Composable
-private fun DoneButton(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Button(
-        onClick = onClick,
-        shape = shape,
-        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = OnFinishButton),
-        border = BorderStroke(1.dp, FinishHighlight.copy(alpha = 0.8f)),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .shadow(elevation = 8.dp, shape = shape),
-    ) {
+private fun CompletedSetsCard(sets: Int) {
+    Surface(shape = RoundedCornerShape(24.dp), color = DarkCard, modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.White, FinishButtonBottom))),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_check_circle),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
+            Text(
+                text = stringResource(R.string.timer_completed_sets),
+                color = DarkTextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.timer_done), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            InfoValue(value = sets.toString(), suffix = stringResource(R.string.timer_sets_suffix))
         }
     }
 }
 
-@Preview(showBackground = true)
+/** 운동 또는 휴식 구간의 합계 시간. */
+@Composable
+private fun PhaseTotalCard(label: String, color: Color, total: Duration, modifier: Modifier = Modifier) {
+    InfoCard(modifier = modifier, title = { PhaseLabel(text = label, color = color, fontSize = 13.sp) }) {
+        InfoValue(value = total.toElapsedText())
+    }
+}
+
+@Preview(showBackground = true, heightDp = 780)
 @Composable
 private fun TimerFinishedContentPreview() {
-    MaterialTheme {
+    AppTheme {
         TimerFinishedContent(
             session = Session(
                 progress = TimerProgress(
