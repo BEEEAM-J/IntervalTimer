@@ -1,10 +1,10 @@
-package com.beeeam.intervaltimer
+package com.beeeam.runpot
 
 import android.app.Application
-import com.beeeam.intervaltimer.di.AndroidAppGraph
+import com.beeeam.runpot.di.AndroidAppGraph
 import dev.zacsweers.metro.createGraphFactory
 
-class IntervalTimerApplication : Application() {
+class RunpotApplication : Application() {
 
     /**
      * 앱 전역 그래프. Activity 뿐 아니라 Service 등 다른 Android 컴포넌트에서도

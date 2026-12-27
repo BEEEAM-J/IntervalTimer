@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer.tracking
+package com.beeeam.runpot.tracking
 
 import android.app.Service
 import android.content.Intent
@@ -8,7 +8,7 @@ import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import com.beeeam.domain.model.TrackingState
 import com.beeeam.domain.repository.RunningTracker
-import com.beeeam.intervaltimer.IntervalTimerApplication
+import com.beeeam.runpot.RunpotApplication
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +37,7 @@ class LocationTrackingService : Service() {
 
     override fun onCreate() {
         // 다른 콜백보다 먼저 주입해, 이후 모든 콜백에서 tracker 를 쓸 수 있게 한다.
-        (application as IntervalTimerApplication).appGraph.inject(this)
+        (application as RunpotApplication).appGraph.inject(this)
         super.onCreate()
         notification = TrackingNotification(this)
     }

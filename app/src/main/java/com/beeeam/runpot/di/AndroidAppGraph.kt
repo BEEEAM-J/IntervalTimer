@@ -1,8 +1,8 @@
-package com.beeeam.intervaltimer.di
+package com.beeeam.runpot.di
 
 import android.app.Application
 import android.content.Context
-import com.beeeam.intervaltimer.tracking.LocationTrackingService
+import com.beeeam.runpot.tracking.LocationTrackingService
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.DependencyGraph

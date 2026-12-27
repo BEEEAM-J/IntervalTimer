@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer
+package com.beeeam.runpot
 
 import org.junit.Test
 

@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.beeeam.intervaltimer"
+    namespace = "com.beeeam.runpot"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.beeeam.intervaltimer"
+        applicationId = "com.beeeam.runpot"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

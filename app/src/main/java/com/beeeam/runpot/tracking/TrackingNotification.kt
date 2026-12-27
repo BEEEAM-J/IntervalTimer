@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer.tracking
+package com.beeeam.runpot.tracking
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.beeeam.domain.model.TrackingState
-import com.beeeam.intervaltimer.R
+import com.beeeam.runpot.R
 import kotlin.math.roundToLong
 import kotlin.time.Duration
 

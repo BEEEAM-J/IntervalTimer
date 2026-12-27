@@ -1,4 +1,4 @@
-package com.beeeam.intervaltimer.tracking
+package com.beeeam.runpot.tracking
 
 import android.Manifest
 import android.content.Context
