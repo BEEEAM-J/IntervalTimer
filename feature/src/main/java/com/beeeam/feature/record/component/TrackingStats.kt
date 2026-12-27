@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,12 +42,13 @@ internal fun LiveStats(stats: RunningStats, isPaused: Boolean, modifier: Modifie
     StatCards(
         distanceLabel = stringResource(R.string.record_stat_current_distance),
         distanceMeters = stats.distanceMeters,
-        status = if (isPaused) TrackingStatus.PAUSED else TrackingStatus.RUNNING,
+        isActive = !isPaused,
         paceLabel = stringResource(R.string.record_stat_current_pace),
         pace = stats.currentPace,
         timeLabel = stringResource(R.string.record_stat_current_time),
         time = stats.elapsed,
         modifier = modifier,
+        badge = { StatusBadge(status = if (isPaused) TrackingStatus.PAUSED else TrackingStatus.RUNNING) },
     )
 }
 
@@ -56,12 +58,13 @@ internal fun FinishedStats(stats: RunningStats, modifier: Modifier = Modifier) {
     StatCards(
         distanceLabel = stringResource(R.string.record_stat_distance),
         distanceMeters = stats.distanceMeters,
-        status = TrackingStatus.COMPLETE,
+        isActive = true,
         paceLabel = stringResource(R.string.record_stat_pace),
         pace = stats.averagePace,
         timeLabel = stringResource(R.string.record_stat_time),
         time = stats.elapsed,
         modifier = modifier,
+        badge = { StatusBadge(status = TrackingStatus.COMPLETE) },
     )
 }
 
@@ -72,19 +75,34 @@ private enum class TrackingStatus(val labelRes: Int, val isActive: Boolean) {
     COMPLETE(R.string.record_status_complete, true),
 }
 
+/**
+ * 거리 카드와 그 아래 페이스·시간 카드. 러닝 화면과 기록 상세 화면이 함께 쓴다.
+ *
+ * @param isActive 거리 카드를 주황으로 강조할지 여부. 일시 정지 중에는 무채색으로 그린다.
+ * @param badge 거리 카드 오른쪽 위에 붙는 배지. (러닝 상태, 기록 날짜)
+ * @param badgeOnTop 배지를 이름 줄에 맞춰 위에 둘지 여부. 날짜처럼 긴 배지는 위에 둬야 거리 숫자가 카드 폭을 다 쓴다.
+ */
 @Composable
-private fun StatCards(
+internal fun StatCards(
     distanceLabel: String,
     distanceMeters: Double,
-    status: TrackingStatus,
+    isActive: Boolean,
     paceLabel: String,
     pace: Duration?,
     timeLabel: String,
     time: Duration,
     modifier: Modifier = Modifier,
+    badgeOnTop: Boolean = false,
+    badge: @Composable () -> Unit,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DistanceCard(label = distanceLabel, meters = distanceMeters, status = status)
+        DistanceCard(
+            label = distanceLabel,
+            meters = distanceMeters,
+            isActive = isActive,
+            badgeOnTop = badgeOnTop,
+            badge = badge,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             InfoCard(label = paceLabel, modifier = Modifier.weight(1f)) {
                 InfoValue(
@@ -104,14 +122,20 @@ private fun StatCards(
 private val SubStatFontSize = 30.sp
 
 @Composable
-private fun DistanceCard(label: String, meters: Double, status: TrackingStatus) {
+private fun DistanceCard(
+    label: String,
+    meters: Double,
+    isActive: Boolean,
+    badgeOnTop: Boolean,
+    badge: @Composable () -> Unit,
+) {
     val accent by animateColorAsState(
-        targetValue = if (status.isActive) AccentOrange else DarkTextSecondary,
+        targetValue = if (isActive) AccentOrange else DarkTextSecondary,
         label = "distanceAccent",
     )
     // 일시 정지 중에는 테두리를 서서히 지워 카드가 꺼진 것처럼 보이게 한다.
     val border by animateColorAsState(
-        targetValue = if (status.isActive) AccentOrangeBorder else AccentOrangeBorder.copy(alpha = 0f),
+        targetValue = if (isActive) AccentOrangeBorder else AccentOrangeBorder.copy(alpha = 0f),
         label = "distanceBorder",
     )
     Surface(
@@ -120,19 +144,27 @@ private fun DistanceCard(label: String, meters: Double, status: TrackingStatus) 
         border = BorderStroke(1.dp, border),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                PhaseLabel(text = label, color = accent, fontSize = 13.sp)
-                InfoValue(
-                    value = stringResource(R.string.record_distance_number, meters / 1000),
-                    suffix = stringResource(R.string.record_distance_unit),
-                    fontSize = 48.sp,
-                )
+        val distance: @Composable () -> Unit = {
+            PhaseLabel(text = label, color = accent, fontSize = 13.sp)
+            InfoValue(
+                value = stringResource(R.string.record_distance_number, meters / 1000),
+                suffix = stringResource(R.string.record_distance_unit),
+                fontSize = 48.sp,
+            )
+        }
+        if (badgeOnTop) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { distance() }
+                Box(modifier = Modifier.align(Alignment.TopEnd)) { badge() }
             }
-            StatusBadge(status = status)
+        } else {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { distance() }
+                badge()
+            }
         }
     }
 }

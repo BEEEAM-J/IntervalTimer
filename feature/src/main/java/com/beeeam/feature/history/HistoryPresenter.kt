@@ -42,11 +42,14 @@ class HistoryPresenter(
     override fun present(): State {
         // 탭을 이동하거나 상세 화면에서 돌아와도 보던 종류를 유지한다.
         var kind by rememberRetained { mutableStateOf(HistoryKind.RUNNING) }
+        // 고른 정렬도 종류별로 앱이 살아 있는 동안 유지한다.
+        var runningSort by rememberRetained { mutableStateOf(RunningSort.LATEST) }
+        var intervalSort by rememberRetained { mutableStateOf(IntervalSort.LATEST) }
         // 탭을 이동했다 돌아와도 다시 불러오는 동안 빈 화면이 보이지 않도록 마지막 목록을 유지한다.
         var runningRecords by rememberRetained { mutableStateOf<List<RunningSummary>?>(null) }
         var intervalRecords by rememberRetained { mutableStateOf<List<IntervalSession>?>(null) }
         var isRefreshing by rememberRetained { mutableStateOf(false) }
-        var pendingDeleteIntervalId by rememberRetained { mutableStateOf<Long?>(null) }
+        var pendingDelete by rememberRetained { mutableStateOf<DeleteTarget?>(null) }
         var isDeleteFailed by rememberRetained { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
@@ -60,16 +63,24 @@ class HistoryPresenter(
             intervalSessions.collect { intervalRecords = it }
         }
 
+        // DB 는 최신순으로 주므로 화면에서만 다시 정렬한다. 같은 값이면 최신 기록이 먼저 온다(정렬이 안정적이라 원래 순서 유지).
+        val sortedRunningRecords = remember(runningRecords, runningSort) { runningRecords?.sortedBy(runningSort) }
+        val sortedIntervalRecords = remember(intervalRecords, intervalSort) { intervalRecords?.sortedBy(intervalSort) }
+
         return State(
             kind = kind,
-            runningRecords = runningRecords,
-            intervalRecords = intervalRecords,
+            runningSort = runningSort,
+            intervalSort = intervalSort,
+            runningRecords = sortedRunningRecords,
+            intervalRecords = sortedIntervalRecords,
             isRefreshing = isRefreshing,
-            pendingDeleteIntervalId = pendingDeleteIntervalId,
+            pendingDelete = pendingDelete,
             isDeleteFailed = isDeleteFailed,
         ) { event ->
             when (event) {
                 is Event.KindSelected -> kind = event.kind
+                is Event.RunningSortSelected -> runningSort = event.sort
+                is Event.IntervalSortSelected -> intervalSort = event.sort
                 // 사용자가 원할 때 지금 보고 있는 종류의 목록을 DB 에서 한 번 더 읽어 확실히 최신으로 맞춘다.
                 Event.Refresh -> {
                     if (isRefreshing) return@State
@@ -87,16 +98,21 @@ class HistoryPresenter(
                     }
                 }
                 is Event.RunningRecordClicked -> navigator.goTo(RunningRecordDetailScreen(event.id))
-                is Event.IntervalDeleteClicked -> pendingDeleteIntervalId = event.id
-                Event.IntervalDeleteDismissed -> pendingDeleteIntervalId = null
-                Event.IntervalDeleteConfirmed -> {
-                    val id = pendingDeleteIntervalId ?: return@State
-                    pendingDeleteIntervalId = null
+                is Event.DeleteClicked -> pendingDelete = event.target
+                Event.DeleteDismissed -> pendingDelete = null
+                Event.DeleteConfirmed -> {
+                    val target = pendingDelete ?: return@State
+                    pendingDelete = null
                     // 목록은 DB 가 바뀌면 스스로 갱신된다. 짧은 DB 쓰기라 지우는 중에 탭을 옮겨도 끝까지 실행한다.
                     // 지우지 못하면 앱이 죽지 않게 예외를 잡고 안내한다. 기록은 목록에 남아 다시 지울 수 있다.
                     scope.launch {
                         try {
-                            withContext(NonCancellable) { intervalRepository.delete(id) }
+                            withContext(NonCancellable) {
+                                when (target.kind) {
+                                    HistoryKind.RUNNING -> runningRepository.delete(target.id)
+                                    HistoryKind.INTERVAL -> intervalRepository.delete(target.id)
+                                }
+                            }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -107,6 +123,18 @@ class HistoryPresenter(
                 Event.DeleteFailureShown -> isDeleteFailed = false
             }
         }
+    }
+
+    private fun List<RunningSummary>.sortedBy(sort: RunningSort): List<RunningSummary> = when (sort) {
+        RunningSort.LATEST -> this
+        RunningSort.DISTANCE -> sortedByDescending { it.distanceMeters }
+        RunningSort.TIME -> sortedByDescending { it.duration }
+    }
+
+    private fun List<IntervalSession>.sortedBy(sort: IntervalSort): List<IntervalSession> = when (sort) {
+        IntervalSort.LATEST -> this
+        IntervalSort.SETS -> sortedByDescending { it.completedSets }
+        IntervalSort.TIME -> sortedByDescending { it.duration }
     }
 
     @CircuitInject(HistoryScreen::class, AppScope::class)
