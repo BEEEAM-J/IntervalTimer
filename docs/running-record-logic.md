@@ -36,6 +36,7 @@ RunningSession.stats() → RunningStats (거리, 운동 시간, 현재/평균 �
 | `RunningPace.kt` | 페이스 계산 `paceOf()`, 최근 페이스 `recentPace()` |
 | `RecordStats.kt` | 기록 탭 누적 통계: 기간 `StatsPeriod`, 기간 시작 `startOf()`, 러닝 `RunningTotals`·인터벌 `IntervalTotals`, `totals()` (#38) |
 | `LocationNoiseFilter.kt` | GPS 노이즈 필터 |
+| `RunningSplits.kt` | 음성 안내 간격 `RUNNING_SPLIT_METERS`(500m), 지난 안내 지점 수 `completedSplits()` (#51) |
 
 ## 단위
 
@@ -298,6 +299,14 @@ Idle ─start─▶ Running ─pause─▶ Paused ─resume─▶ Running
 - 일시정지: "일시정지됨", 거리와 멈춘 운동 시간
 - 거리(10m 단위)나 상태가 바뀔 때만 다시 그립니다. 알림을 누르면 앱이 열립니다.
 - 알림 권한(Android 13+)이 없어도 Service 는 돌지만 알림이 보이지 않습니다.
+
+**음성 안내** (`RunningSplitAnnouncer`, #51)
+- 0.5km(`RUNNING_SPLIT_METERS`)를 지날 때마다 누적 거리, 운동 시간, 평균 페이스를 읽어 줍니다. 예: "1.5킬로미터. 운동 시간 8분 3초. 평균 페이스 킬로미터당 5분 22초." 평균 페이스가 아직 없으면(20m 미만) 페이스는 빼고 읽습니다.
+- 화면이 꺼져도 기록 중에는 Service 가 살아 있으므로, Service 가 기록 상태를 받을 때 함께 판단합니다.
+- 지난 안내 지점 수(`completedSplits()`)가 늘었을 때만 안내합니다. 위치가 띄엄띄엄 들어와 한 번에 두 지점을 지나도 한 번만 읽습니다.
+- Service 가 처음 받은 상태의 거리를 기준으로 삼습니다. 되살린 기록을 재개해 Service 가 새로 떠도 이미 지난 지점을 다시 읽지 않습니다.
+- 설정 탭의 음성 알림과 러닝 구간 안내가 모두 켜져 있을 때만 읽습니다(`VoiceSettings.announcesRunningSplits`). 꺼 둔 동안 지난 지점도 기준에 반영해, 다시 켰을 때 밀린 안내를 한꺼번에 읽지 않습니다. 일시정지 중에는 거리가 늘지 않으므로 읽지 않습니다.
+- 읽기는 `VoiceAnnouncer`(app `voice/`)가 TextToSpeech 로 합니다. 읽는 동안 오디오 포커스(`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`)를 잡아 음악 소리를 줄이고, 다 읽으면 돌려줍니다. Service 가 끝나면 엔진을 정리합니다.
 
 ### 동시성
 
