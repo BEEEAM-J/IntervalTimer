@@ -2,6 +2,7 @@ package com.beeeam.runpot.di
 
 import android.app.Application
 import android.content.Context
+import com.beeeam.runpot.interval.IntervalTimerService
 import com.beeeam.runpot.tracking.LocationTrackingService
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Binds
@@ -31,6 +32,8 @@ interface AndroidAppGraph : AppGraph {
      * Service 의 `onCreate()` 첫 줄에서 호출한다. (#10 에서 정한 방식)
      */
     fun inject(service: LocationTrackingService)
+
+    fun inject(service: IntervalTimerService)
 
     @DependencyGraph.Factory
     fun interface Factory {

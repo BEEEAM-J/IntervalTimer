@@ -42,29 +42,44 @@ class VoiceAnnouncer(
     private var queuedCount = 0
     private var focusRequest: AudioFocusRequest? = null
 
+    /** [release] 를 불렀지만 읽던 문장이 남아 있어, 다 읽은 뒤 엔진을 정리해야 하는지 여부. */
+    private var releaseWhenIdle = false
+
     /** [text] 를 앞선 문장 뒤에 이어서 읽는다. */
     fun announce(text: String) {
         mainHandler.post {
+            // 정리를 기다리는 중에 새 안내가 오면(다른 운동을 바로 시작 등) 엔진을 계속 쓴다.
+            releaseWhenIdle = false
             val engine = tts ?: createEngine().also { tts = it }
             if (isReady) speak(engine, text) else pending += text
         }
     }
 
     /**
-     * 읽는 중인 문장을 멈추고 엔진을 정리한다. 운동을 마쳐 더 안내할 것이 없을 때 부른다.
+     * 엔진을 정리한다. 운동을 마쳐 더 안내할 것이 없을 때 부른다.
      *
+     * 완료 안내처럼 읽고 있는 문장이 있으면 끝까지 읽은 뒤 정리한다.
      * 엔진은 메모리와 오디오 연결을 쥐고 있으므로 쓰지 않을 때 붙잡아 두지 않는다. 다음 [announce] 때 다시 만든다.
      */
     fun release() {
         mainHandler.post {
-            tts?.stop()
-            tts?.shutdown()
-            tts = null
-            isReady = false
-            pending.clear()
-            queuedCount = 0
-            abandonFocus()
+            if (queuedCount > 0 || pending.isNotEmpty()) {
+                releaseWhenIdle = true
+                return@post
+            }
+            shutdownEngine()
         }
+    }
+
+    private fun shutdownEngine() {
+        releaseWhenIdle = false
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        isReady = false
+        pending.clear()
+        queuedCount = 0
+        abandonFocus()
     }
 
     private fun createEngine(): TextToSpeech {
@@ -84,6 +99,7 @@ class VoiceAnnouncer(
             engine.shutdown()
             tts = null
             pending.clear()
+            releaseWhenIdle = false
             return
         }
         // 안내 문장이 한국어라 한국어로 읽는다. 한국어 음성이 없는 기기에서는 기본 음성으로 읽게 둔다.
@@ -118,7 +134,10 @@ class VoiceAnnouncer(
         // release() 로 정리한 엔진의 늦은 콜백이 새 엔진의 남은 문장 수를 줄이지 않게 한다.
         if (tts !== engine || queuedCount == 0) return
         queuedCount--
-        if (queuedCount == 0) abandonFocus()
+        if (queuedCount == 0) {
+            abandonFocus()
+            if (releaseWhenIdle) shutdownEngine()
+        }
     }
 
     /** 음악 앱이 소리를 잠깐 줄이도록 짧은 오디오 포커스를 요청한다. 거절돼도 안내는 그대로 읽는다. */
