@@ -5,6 +5,10 @@
     <!-- 러닝 중 화면이 꺼지거나 앱이 백그라운드로 가도 위치를 계속 받기 위한 포그라운드 Service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- 인터벌 타이머가 화면이 꺼져도 돌도록 띄우는 포그라운드 Service. 위치·미디어 등 정해진 종류에 맞지 않아 specialUse 로 둔다. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- 화면이 꺼진 동안 기기가 잠들어 인터벌 타이머와 음성 안내가 멈추지 않도록, 시간이 흐르는 동안만 CPU 를 깨워 둔다. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 기록 중 알림. Android 13 부터 런타임 권한이며, 거부해도 Service 는 돌지만 알림이 보이지 않는다. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -42,6 +46,16 @@
             android:name=".tracking.LocationTrackingService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- IntervalTimer 가 준비를 시작할 때 띄우고, 모두 마치거나 그만두면 스스로 종료한다. -->
+        <service
+            android:name=".interval.IntervalTimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Interval workout timer that keeps counting sets and speaking phase changes while the screen is off" />
+        </service>
     </application>
 
 </manifest>

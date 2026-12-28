@@ -10,6 +10,7 @@
 - 의존성 주입: Metro (Circuit codegen과 KSP로 연동)
 - 메모리 누수 감지: LeakCanary (debug 빌드 전용, Android Studio Profiler 연동 라이브러리 `com.android.tools.studio.leakcanary:leakcanary`로 추가)
 - 지도·위치: Google Maps SDK + `maps-compose`, `play-services-location`(`FusedLocationProviderClient`)
+- 설정 저장: DataStore(Preferences). 설정 파일 하나에 DataStore 를 하나만 두어야 해서 `Context` 확장 프로퍼티로 만듭니다.
 - 로컬 DB: Room (KSP). Room Gradle Plugin이 버전별 스키마를 `data/local/schemas/`에 내보내며, 이 JSON도 커밋합니다.
 - minSdk 24 / targetSdk·compileSdk 37 / Java 17 (`maps-compose`가 JVM 17 대상이라 11에서는 inline 함수를 쓸 수 없음)
 - 화면 방향: 세로 전용. `MainActivity`를 `portrait`로 고정하고 가로 화면 UI는 따로 만들지 않습니다. 단, Android 16부터 큰 화면(태블릿·폴더블)에서는 고정이 무시되므로, 화면이 가로로 표시돼도 깨지지 않게 그립니다.
@@ -52,13 +53,20 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `RunningTrackerImpl`: `RunningTracker` 구현체(`@SingleIn(AppScope::class)`). 위치 수집, 노이즈 필터, 구간·시간 관리. 기록을 시작·일시정지·종료할 때와 기록 중 1분마다 `RunningRepository`로 자동 저장하고, 강제 종료로 남은 기록은 다시 만들어질 때 일시정지 상태로 되살림
     - `LocationTrackingService`: 기록 중 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="location"`). 기록이 끝나면 스스로 종료. `START_NOT_STICKY`라 강제 종료 후 시스템이 다시 시작하지 않으며, 되살린 기록을 재개할 때 다시 뜹니다
     - `TrackingNotification`: 기록 중 알림(거리, 경과 시간)
+    - `RunningSplitAnnouncer`: 기록 중 0.5km 마다 누적 거리·운동 시간·평균 페이스 음성 안내. Service 가 기록 상태를 받을 때 함께 판단합니다
+  - `interval/`: 인터벌 타이머. 동작은 `docs/interval-record-logic.md` 참고
+    - `IntervalTimerImpl`: `IntervalTimer` 구현체(`@SingleIn(AppScope::class)`). 준비 카운트다운, 운동·휴식 시간, 일시정지를 관리하고 기록을 `IntervalRepository`로 자동 저장
+    - `IntervalTimerService`: 타이머가 도는 동안 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="specialUse"`). 시간이 흐르는 동안만 WakeLock 을 잡고, 모두 마치거나 그만두면 스스로 종료
+    - `IntervalNotification`: 타이머 알림(세트, 구간, 남은 시간), `IntervalAnnouncer`: 구간 전환·3초 카운트다운·완료 음성 안내
+  - `voice/VoiceAnnouncer`: TextToSpeech 로 안내 문장을 읽는 싱글톤. 읽는 동안 다른 소리를 줄이고(오디오 포커스 duck), 운동이 끝나면 `release()`로 엔진을 정리합니다
     - Service 는 생성자 주입을 쓸 수 없으므로 `onCreate()` 첫 줄에서 `appGraph.inject(this)`로 `@Inject` 필드를 채웁니다.
 - `:feature` (`com.beeeam.feature`): 화면 단위 Circuit Screen / Presenter / Ui
-  - `main/`: 바텀바로 탭을 전환하는 메인 화면 (`MainScreen`, `MainTab`). 앱을 새로 켜면 러닝 탭(`MainTab.RECORD`)부터 보여 줍니다. 바텀바(`component/MainBottomBar`)는 아이콘만 있는 알약 모양이고, 선택된 탭을 주황색 원으로 표시합니다. 누르면 바가 커지고, 누른 채로 밀면 주황 원이 손가락 아래 탭을 따라가며, 손을 뗄 때 그 탭을 선택합니다(지나가는 탭마다 화면을 바꾸지 않음). 터치는 바 전체가 받고, 탭 아이콘에는 TalkBack용 semantics만 둡니다.
+  - `main/`: 바텀바로 탭을 전환하는 메인 화면 (`MainScreen`, `MainTab`: 인터벌 타이머, 러닝 측정, 기록, 설정). 앱을 새로 켜면 러닝 탭(`MainTab.RECORD`)부터 보여 줍니다. 바텀바(`component/MainBottomBar`)는 아이콘만 있는 알약 모양이고, 선택된 탭을 주황색 원으로 표시합니다. 누르면 바가 커지고, 누른 채로 밀면 주황 원이 손가락 아래 탭을 따라가며, 손을 뗄 때 그 탭을 선택합니다(지나가는 탭마다 화면을 바꾸지 않음). 터치는 바 전체가 받고, 탭 아이콘에는 TalkBack용 semantics만 둡니다.
     - 탭 화면은 `MainUi` 안의 `CircuitContent`로 그려져 자기 navigator 가 없습니다. 탭 화면의 이동 요청은 `onNavEvent` → `Event.ChildNav`로 메인 화면에 올리고, `MainPresenter`가 루트 navigator 로 처리합니다.
   - `timer/`: 인터벌 타이머 화면 (설정 → 준비 카운트다운 → 진행 → 완료). v2 디자인(어두운 화면)이 적용되어 `AppTheme`으로 감쌉니다.
     - 설정 화면은 세트·운동·휴식 카드(`component/SettingItem`)의 -/+ 버튼(`component/StepperButton`, 누르고 있으면 반복)으로 값을 바꾸고, 값을 누르면 휠(`WheelPicker`, `DurationPicker`)이 펼쳐집니다.
-    - Presenter가 운동 기록을 시작·세트 완료·일시정지·종료 시점에 `IntervalRepository`로 자동 저장합니다. 동작은 `docs/interval-record-logic.md` 참고
+    - 타이머는 화면 밖(`IntervalTimer`, app `interval/`)에서 돕니다. Presenter 는 설정값만 들고 타이머 상태를 화면 상태로 바꿔 보여 주며 조작을 전달합니다. 기록 저장과 음성 안내는 타이머와 Service 가 합니다. 동작은 `docs/interval-record-logic.md` 참고
+    - 시작할 때 Ui 가 알림 권한(Android 13+)을 묻고, 팝업이 닫힌 뒤 타이머를 시작합니다.
   - `record/`: 러닝 측정 화면. 위치 권한을 확인·요청하고, 지도에 현재 위치와 달린 경로를 표시 (시작 전 → 러닝 중 ↔ 일시정지 → 완료)
     - `RecordMapContent`(권한 허용: 지도), `RecordPermissionContent`(거부·영구 거부 안내), `LocationPermissions.kt`(권한 목록과 권한 관련 유틸)
     - 권한 확인과 요청은 Activity가 필요하므로 Ui에서 처리하고, 결과만 `PermissionUpdated` 이벤트로 Presenter에 전달합니다. 기록 중 알림 권한(Android 13+)도 같은 방식으로, 기록을 시작할 때 Ui가 요청합니다.
@@ -74,6 +82,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - 목록은 종류별로 나눕니다. `RunningHistoryContent` + `component/RunningRecordItem`(러닝 카드: 거리, 시간·페이스 배지, 누르면 상세), `IntervalHistoryContent` + `component/IntervalRecordItem`(인터벌 카드: 총 시간, 마친 세트 배지). 두 카드 모두 `component/RecordCard` 틀을 쓰고, 목록 맨 위에 `component/RecordListHeader`(제목과 정렬 버튼)가 함께 스크롤됩니다. 인터벌 기록은 카드가 전부라 상세 화면이 없습니다.
     - 삭제는 목록에서만 합니다. 카드의 휴지통 버튼, 왼쪽으로 밀어 나오는 빨간 삭제 버튼, 끝까지 쭉 밀기(`component/SwipeToDeleteBox`) 모두 `component/DeleteRecordDialog`(지울 기록 요약을 보여 주는 확인 창)를 거칩니다. 창이 떠 있는 동안 뒤 목록을 흐리게 합니다(Android 12 이상).
     - `detail/RunningRecordDetailScreen(id)`: 기록 상세. 상태바 뒤까지 채운 경로 지도(`RouteMap`: 구간별 선, 시작·끝 점, 경로 전체에 맞춘 카메라), 뒤로 가기 버튼, 경로 전체로 되돌리는 내 위치 버튼, 아래 어두운 패널(러닝 측정 화면과 같은 `StatCards`에 날짜 칩). 목록에서 루트 백스택으로 엽니다.
+  - `settings/`: 설정 탭. 음성 알림 전체 스위치와 종류별 스위치(인터벌 전환 안내, 러닝 구간 안내), 앱 정보(아이콘, 이름, 버전, 개인정보 처리방침·문의 및 피드백 줄)를 보여 줍니다. 스위치를 바꾸면 `SettingsRepository`로 바로 저장하고, 저장된 값이 다시 와서 화면에 반영됩니다. 전체 스위치를 끄면 종류별 스위치는 값은 그대로 두고 흐리게 막습니다. 개인정보 처리방침과 문의 및 피드백은 아직 연결할 곳이 없어 눌러도 동작하지 않습니다.
   - `component/`: 여러 화면에서 쓰는 공통 Composable (`WheelPicker`, `DurationPicker`, `SettingItem`, `StepperButton`, 알약 모양 버튼 `PillButton`, 이름과 값을 보여주는 카드 `InfoCard`, 지도 위 경로와 현재 위치를 그리는 `RouteOverlay` 등)
   - `util/Const.kt`: 색상 상수와 피커 값·-/+ 버튼 범위. v2 디자인의 어두운 색은 `Dark*`, `AccentOrangeDim`, `AccentOrangeBorder`, `RestCyan`입니다.
   - `util/Theme.kt`: v2 디자인의 색과 글꼴(`AppTheme`). 글꼴은 `res/font/`의 페이퍼로지(OFL)를 기울여 씁니다. 아직 밝은 디자인인 화면이 있어 v2로 바꾼 화면만 감쌉니다.
@@ -82,8 +91,11 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
   - 인터벌 타이머: `IntervalConfig`(`completedSetsAt()`로 마친 세트 수 계산), `TimerProgress`, `Phase`, `IntervalSession`(인터벌 운동 기록)
   - 러닝 기록: `GeoPoint`(거리 계산), `LocationPoint`, `RunningSession`(일시정지마다 나뉘는 구간 목록), `RunningSummary`(경로 없는 목록용 요약), `RunningStats`, `RunningPace.kt`(페이스 계산), `LocationNoiseFilter`(GPS 노이즈 필터), `TrackingState`(기록 상태). 자세한 동작은 `docs/running-record-logic.md` 참고
+  - 인터벌 타이머 상태: `IntervalTimerState`(`Idle`, `Preparing`, `Active`), 준비 시간 `INTERVAL_PREPARE_DURATION`, `INTERVAL_GO_DURATION`
+  - 러닝 음성 안내 간격: `RunningSplits.kt`(`RUNNING_SPLIT_METERS`, `completedSplits()`)
+  - 설정: `VoiceSettings`(음성 안내 전체·종류별 스위치. 실제로 안내할지는 `announcesIntervalTransitions`, `announcesRunningSplits`로 판단)
   - 누적 통계: `RecordStats.kt`(`StatsPeriod`, 기간 시작 `startOf()`, `RunningTotals`·`IntervalTotals`, `totals()`). 자세한 규칙은 `docs/running-record-logic.md`, `docs/interval-record-logic.md` 참고
-- `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
+- `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`, `IntervalTimer`, `SettingsRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
 - `:domain:usecase`: UseCase (현재 비어 있음)
 - `:data:local` (`com.beeeam.data.local`): 기기 안의 데이터를 다루는 구현. 책임별로 패키지를 나눕니다.
   - `location/`: `LocationRepositoryImpl` (`FusedLocationProviderClient`로 현재 위치 조회와 연속 위치 업데이트). 위치 권한도 이 모듈의 manifest에 선언합니다.
@@ -92,6 +104,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `RunningRepositoryImpl`: 도메인 모델 ↔ 엔티티 변환. 목록(`summaries()`, 마친 기록만)은 경로 없이, 상세(`session(id)`)는 경로까지 읽습니다. 갱신(`update()`)할 때는 마지막으로 저장된 지점 뒤의 지점만 추가합니다. (DB 버전 2)
     - `IntervalDatabase` + `IntervalDatabaseProviders`, `IntervalSessionDao`, `IntervalSessionEntity`, `IntervalRepositoryImpl`. DB를 열 때(`onOpen`) 강제 종료로 진행 중으로 남은 기록을 마지막 저장 시각으로 마무리합니다.
     - 테이블을 바꾸면 DB `version`을 올리고 마이그레이션을 추가합니다.
+  - `settings/`: `SettingsRepositoryImpl` (DataStore `settings` 파일에 설정 저장. 저장된 값이 없는 항목은 `VoiceSettings` 기본값(켜짐))
   - 패키지가 커지면 별도 모듈로 분리합니다. 구현체는 `@ContributesBinding`으로만 연결되므로 feature·domain 코드는 바뀌지 않습니다.
 - `:data:remote`: 서버 통신 구현 (현재 비어 있음). GPS처럼 기기에서 얻는 데이터는 여기가 아니라 `:data:local`에 둡니다.
 
@@ -120,7 +133,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - feature가 app·data 계층의 기능(Repository, Service 같은 Android 컴포넌트 등)을 써야 할 때는 **인터페이스로 의존성을 역전**합니다.
   - 인터페이스는 `:domain:repository`에 두고, feature는 인터페이스만 의존합니다.
   - 구현체는 구현에 필요한 것을 아는 모듈(data 또는 app)에 두고 `@ContributesBinding(AppScope::class)`로 그래프에 연결합니다. 실행할 때 Metro가 구현체를 넣어 줍니다.
-  - 예: `LocationRepository`(domain) ← `LocationRepositoryImpl`(data), `RunningTracker`(domain) ← `RunningTrackerImpl`(app, 위치 추적 Service 제어)
+  - 예: `LocationRepository`(domain) ← `LocationRepositoryImpl`(data), `RunningTracker`(domain) ← `RunningTrackerImpl`(app, 위치 추적 Service 제어), `IntervalTimer`(domain) ← `IntervalTimerImpl`(app, 타이머 Service 제어)
   - feature가 app을 직접 의존하면 `app → feature → app` 순환 의존이 되므로 만들지 않습니다.
 - domain 인터페이스의 구현체는 `XxxImpl`로 이름을 짓습니다. (예: `LocationRepository` → `LocationRepositoryImpl`) 구현체도 인터페이스와 같은 이름으로 부르면 헷갈리기 때문입니다.
 - 문자열은 하드코딩하지 않고 각 모듈의 `res/values/strings.xml`에 둡니다.

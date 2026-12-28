@@ -6,5 +6,34 @@
     <string name="tracking_title_running">러닝 기록 중</string>
     <string name="tracking_title_paused">일시정지됨</string>
     <string name="tracking_distance">거리 %1$.2f km</string>
+    <!-- 러닝 0.5km 음성 안내. 이어 붙여 "1.5킬로미터. 운동 시간 8분 3초. 평균 페이스 킬로미터당 5분 22초." 처럼 읽는다. -->
+    <string name="voice_running_distance">%1$s킬로미터.</string>
+    <string name="voice_running_elapsed">운동 시간 %1$s.</string>
+    <string name="voice_running_average_pace">평균 페이스 킬로미터당 %1$s.</string>
+    <string name="voice_hours">%1$d시간</string>
+    <string name="voice_minutes">%1$d분</string>
+    <string name="voice_seconds">%1$d초</string>
+    <!-- 인터벌 음성 안내 -->
+    <string name="voice_interval_work">%1$d세트 운동 시작. %2$d세트 남음.</string>
+    <string name="voice_interval_last_set">마지막 세트 운동 시작.</string>
+    <string name="voice_interval_rest">%1$d세트 완료. 휴식.</string>
+    <string name="voice_interval_finished">운동 완료. %1$d세트를 모두 마쳤어요.</string>
+    <!-- 구간이 끝나기 1, 2, 3초 전에 읽는 말. 순서대로 1초, 2초, 3초 전 -->
+    <string-array name="voice_countdown">
+        <item>하나</item>
+        <item>둘</item>
+        <item>셋</item>
+    </string-array>
+
+    <!-- 인터벌 타이머 알림 -->
+    <string name="interval_channel_name">인터벌 운동</string>
+    <string name="interval_channel_description">인터벌 운동을 하는 동안 세트와 남은 시간을 보여줍니다.</string>
+    <string name="interval_title_preparing">곧 운동을 시작해요</string>
+    <string name="interval_title_running">인터벌 운동 중</string>
+    <string name="interval_title_paused">일시정지됨</string>
+    <string name="interval_title_finished">운동 완료</string>
+    <string name="interval_phase_work">운동</string>
+    <string name="interval_phase_rest">휴식</string>
+    <string name="interval_progress">%1$d/%2$d세트 · %3$s</string>
     <string name="tracking_distance_with_elapsed">거리 %1$.2f km · 운동 시간 %2$s</string>
 </resources>

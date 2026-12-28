@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.beeeam.feature.R
 import com.beeeam.feature.history.HistoryScreen
 import com.beeeam.feature.record.RunningRecordScreen
+import com.beeeam.feature.settings.SettingsScreen
 import com.beeeam.feature.timer.IntervalTimerScreen
 import com.slack.circuit.foundation.NavEvent
 import com.slack.circuit.foundation.CircuitContent
@@ -59,6 +60,7 @@ enum class MainTab(
     TIMER(R.string.tab_timer, R.drawable.ic_tab_timer, IntervalTimerScreen),
     RECORD(R.string.tab_record, R.drawable.ic_tab_record, RunningRecordScreen),
     HISTORY(R.string.tab_history, R.drawable.ic_tab_history, HistoryScreen),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_tab_settings, SettingsScreen),
 }
 
 

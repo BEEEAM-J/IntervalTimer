@@ -2,6 +2,21 @@
     <string name="tab_timer">인터벌 타이머</string>
     <string name="tab_record">러닝 측정</string>
     <string name="tab_history">기록</string>
+    <string name="tab_settings">설정</string>
+
+    <string name="settings_section_workout_alerts">운동 알림</string>
+    <string name="settings_voice_title">음성 알림</string>
+    <string name="settings_voice_description">운동·휴식 전환 및 구간 안내</string>
+    <string name="settings_interval_transitions_title">인터벌 전환 안내</string>
+    <string name="settings_interval_transitions_description">세트 카운트다운</string>
+    <string name="settings_running_splits_title">러닝 구간 안내</string>
+    <string name="settings_running_splits_description">누적 거리 · 시간 · 평균 페이스</string>
+    <string name="settings_section_app_info">앱 정보</string>
+    <string name="settings_app_name">런폿 (RunPot)</string>
+    <string name="settings_app_description">러닝 · 인터벌 훈련 서포트</string>
+    <string name="settings_app_version">v%1$s</string>
+    <string name="settings_privacy_policy">개인정보 처리방침</string>
+    <string name="settings_feedback">문의 및 피드백</string>
 
     <string name="timer_sets_label">세트 수</string>
     <string name="timer_sets_suffix">세트</string>
