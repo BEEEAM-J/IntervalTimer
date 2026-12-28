@@ -54,6 +54,10 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `LocationTrackingService`: 기록 중 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="location"`). 기록이 끝나면 스스로 종료. `START_NOT_STICKY`라 강제 종료 후 시스템이 다시 시작하지 않으며, 되살린 기록을 재개할 때 다시 뜹니다
     - `TrackingNotification`: 기록 중 알림(거리, 경과 시간)
     - `RunningSplitAnnouncer`: 기록 중 0.5km 마다 누적 거리·운동 시간·평균 페이스 음성 안내. Service 가 기록 상태를 받을 때 함께 판단합니다
+  - `interval/`: 인터벌 타이머. 동작은 `docs/interval-record-logic.md` 참고
+    - `IntervalTimerImpl`: `IntervalTimer` 구현체(`@SingleIn(AppScope::class)`). 준비 카운트다운, 운동·휴식 시간, 일시정지를 관리하고 기록을 `IntervalRepository`로 자동 저장
+    - `IntervalTimerService`: 타이머가 도는 동안 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="specialUse"`). 시간이 흐르는 동안만 WakeLock 을 잡고, 모두 마치거나 그만두면 스스로 종료
+    - `IntervalNotification`: 타이머 알림(세트, 구간, 남은 시간), `IntervalAnnouncer`: 구간 전환·3초 카운트다운·완료 음성 안내
   - `voice/VoiceAnnouncer`: TextToSpeech 로 안내 문장을 읽는 싱글톤. 읽는 동안 다른 소리를 줄이고(오디오 포커스 duck), 운동이 끝나면 `release()`로 엔진을 정리합니다
     - Service 는 생성자 주입을 쓸 수 없으므로 `onCreate()` 첫 줄에서 `appGraph.inject(this)`로 `@Inject` 필드를 채웁니다.
 - `:feature` (`com.beeeam.feature`): 화면 단위 Circuit Screen / Presenter / Ui
@@ -61,7 +65,8 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - 탭 화면은 `MainUi` 안의 `CircuitContent`로 그려져 자기 navigator 가 없습니다. 탭 화면의 이동 요청은 `onNavEvent` → `Event.ChildNav`로 메인 화면에 올리고, `MainPresenter`가 루트 navigator 로 처리합니다.
   - `timer/`: 인터벌 타이머 화면 (설정 → 준비 카운트다운 → 진행 → 완료). v2 디자인(어두운 화면)이 적용되어 `AppTheme`으로 감쌉니다.
     - 설정 화면은 세트·운동·휴식 카드(`component/SettingItem`)의 -/+ 버튼(`component/StepperButton`, 누르고 있으면 반복)으로 값을 바꾸고, 값을 누르면 휠(`WheelPicker`, `DurationPicker`)이 펼쳐집니다.
-    - Presenter가 운동 기록을 시작·세트 완료·일시정지·종료 시점에 `IntervalRepository`로 자동 저장합니다. 동작은 `docs/interval-record-logic.md` 참고
+    - 타이머는 화면 밖(`IntervalTimer`, app `interval/`)에서 돕니다. Presenter 는 설정값만 들고 타이머 상태를 화면 상태로 바꿔 보여 주며 조작을 전달합니다. 기록 저장과 음성 안내는 타이머와 Service 가 합니다. 동작은 `docs/interval-record-logic.md` 참고
+    - 시작할 때 Ui 가 알림 권한(Android 13+)을 묻고, 팝업이 닫힌 뒤 타이머를 시작합니다.
   - `record/`: 러닝 측정 화면. 위치 권한을 확인·요청하고, 지도에 현재 위치와 달린 경로를 표시 (시작 전 → 러닝 중 ↔ 일시정지 → 완료)
     - `RecordMapContent`(권한 허용: 지도), `RecordPermissionContent`(거부·영구 거부 안내), `LocationPermissions.kt`(권한 목록과 권한 관련 유틸)
     - 권한 확인과 요청은 Activity가 필요하므로 Ui에서 처리하고, 결과만 `PermissionUpdated` 이벤트로 Presenter에 전달합니다. 기록 중 알림 권한(Android 13+)도 같은 방식으로, 기록을 시작할 때 Ui가 요청합니다.
@@ -86,10 +91,11 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
   - 인터벌 타이머: `IntervalConfig`(`completedSetsAt()`로 마친 세트 수 계산), `TimerProgress`, `Phase`, `IntervalSession`(인터벌 운동 기록)
   - 러닝 기록: `GeoPoint`(거리 계산), `LocationPoint`, `RunningSession`(일시정지마다 나뉘는 구간 목록), `RunningSummary`(경로 없는 목록용 요약), `RunningStats`, `RunningPace.kt`(페이스 계산), `LocationNoiseFilter`(GPS 노이즈 필터), `TrackingState`(기록 상태). 자세한 동작은 `docs/running-record-logic.md` 참고
+  - 인터벌 타이머 상태: `IntervalTimerState`(`Idle`, `Preparing`, `Active`), 준비 시간 `INTERVAL_PREPARE_DURATION`, `INTERVAL_GO_DURATION`
   - 러닝 음성 안내 간격: `RunningSplits.kt`(`RUNNING_SPLIT_METERS`, `completedSplits()`)
   - 설정: `VoiceSettings`(음성 안내 전체·종류별 스위치. 실제로 안내할지는 `announcesIntervalTransitions`, `announcesRunningSplits`로 판단)
   - 누적 통계: `RecordStats.kt`(`StatsPeriod`, 기간 시작 `startOf()`, `RunningTotals`·`IntervalTotals`, `totals()`). 자세한 규칙은 `docs/running-record-logic.md`, `docs/interval-record-logic.md` 참고
-- `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`, `SettingsRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
+- `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`, `IntervalTimer`, `SettingsRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
 - `:domain:usecase`: UseCase (현재 비어 있음)
 - `:data:local` (`com.beeeam.data.local`): 기기 안의 데이터를 다루는 구현. 책임별로 패키지를 나눕니다.
   - `location/`: `LocationRepositoryImpl` (`FusedLocationProviderClient`로 현재 위치 조회와 연속 위치 업데이트). 위치 권한도 이 모듈의 manifest에 선언합니다.
@@ -127,7 +133,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - feature가 app·data 계층의 기능(Repository, Service 같은 Android 컴포넌트 등)을 써야 할 때는 **인터페이스로 의존성을 역전**합니다.
   - 인터페이스는 `:domain:repository`에 두고, feature는 인터페이스만 의존합니다.
   - 구현체는 구현에 필요한 것을 아는 모듈(data 또는 app)에 두고 `@ContributesBinding(AppScope::class)`로 그래프에 연결합니다. 실행할 때 Metro가 구현체를 넣어 줍니다.
-  - 예: `LocationRepository`(domain) ← `LocationRepositoryImpl`(data), `RunningTracker`(domain) ← `RunningTrackerImpl`(app, 위치 추적 Service 제어)
+  - 예: `LocationRepository`(domain) ← `LocationRepositoryImpl`(data), `RunningTracker`(domain) ← `RunningTrackerImpl`(app, 위치 추적 Service 제어), `IntervalTimer`(domain) ← `IntervalTimerImpl`(app, 타이머 Service 제어)
   - feature가 app을 직접 의존하면 `app → feature → app` 순환 의존이 되므로 만들지 않습니다.
 - domain 인터페이스의 구현체는 `XxxImpl`로 이름을 짓습니다. (예: `LocationRepository` → `LocationRepositoryImpl`) 구현체도 인터페이스와 같은 이름으로 부르면 헷갈리기 때문입니다.
 - 문자열은 하드코딩하지 않고 각 모듈의 `res/values/strings.xml`에 둡니다.
