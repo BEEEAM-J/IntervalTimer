@@ -53,6 +53,8 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
     - `RunningTrackerImpl`: `RunningTracker` 구현체(`@SingleIn(AppScope::class)`). 위치 수집, 노이즈 필터, 구간·시간 관리. 기록을 시작·일시정지·종료할 때와 기록 중 1분마다 `RunningRepository`로 자동 저장하고, 강제 종료로 남은 기록은 다시 만들어질 때 일시정지 상태로 되살림
     - `LocationTrackingService`: 기록 중 앱을 포그라운드로 유지하는 Service(`foregroundServiceType="location"`). 기록이 끝나면 스스로 종료. `START_NOT_STICKY`라 강제 종료 후 시스템이 다시 시작하지 않으며, 되살린 기록을 재개할 때 다시 뜹니다
     - `TrackingNotification`: 기록 중 알림(거리, 경과 시간)
+    - `RunningSplitAnnouncer`: 기록 중 0.5km 마다 누적 거리·운동 시간·평균 페이스 음성 안내. Service 가 기록 상태를 받을 때 함께 판단합니다
+  - `voice/VoiceAnnouncer`: TextToSpeech 로 안내 문장을 읽는 싱글톤. 읽는 동안 다른 소리를 줄이고(오디오 포커스 duck), 운동이 끝나면 `release()`로 엔진을 정리합니다
     - Service 는 생성자 주입을 쓸 수 없으므로 `onCreate()` 첫 줄에서 `appGraph.inject(this)`로 `@Inject` 필드를 채웁니다.
 - `:feature` (`com.beeeam.feature`): 화면 단위 Circuit Screen / Presenter / Ui
   - `main/`: 바텀바로 탭을 전환하는 메인 화면 (`MainScreen`, `MainTab`: 인터벌 타이머, 러닝 측정, 기록, 설정). 앱을 새로 켜면 러닝 탭(`MainTab.RECORD`)부터 보여 줍니다. 바텀바(`component/MainBottomBar`)는 아이콘만 있는 알약 모양이고, 선택된 탭을 주황색 원으로 표시합니다. 누르면 바가 커지고, 누른 채로 밀면 주황 원이 손가락 아래 탭을 따라가며, 손을 뗄 때 그 탭을 선택합니다(지나가는 탭마다 화면을 바꾸지 않음). 터치는 바 전체가 받고, 탭 아이콘에는 TalkBack용 semantics만 둡니다.
@@ -84,6 +86,7 @@ Windows(PowerShell)에서는 `./gradlew` 대신 `.\gradlew.bat`을 사용합니�
 - `:domain:model`: 순수 Kotlin 도메인 모델과 계산 로직
   - 인터벌 타이머: `IntervalConfig`(`completedSetsAt()`로 마친 세트 수 계산), `TimerProgress`, `Phase`, `IntervalSession`(인터벌 운동 기록)
   - 러닝 기록: `GeoPoint`(거리 계산), `LocationPoint`, `RunningSession`(일시정지마다 나뉘는 구간 목록), `RunningSummary`(경로 없는 목록용 요약), `RunningStats`, `RunningPace.kt`(페이스 계산), `LocationNoiseFilter`(GPS 노이즈 필터), `TrackingState`(기록 상태). 자세한 동작은 `docs/running-record-logic.md` 참고
+  - 러닝 음성 안내 간격: `RunningSplits.kt`(`RUNNING_SPLIT_METERS`, `completedSplits()`)
   - 설정: `VoiceSettings`(음성 안내 전체·종류별 스위치. 실제로 안내할지는 `announcesIntervalTransitions`, `announcesRunningSplits`로 판단)
   - 누적 통계: `RecordStats.kt`(`StatsPeriod`, 기간 시작 `startOf()`, `RunningTotals`·`IntervalTotals`, `totals()`). 자세한 규칙은 `docs/running-record-logic.md`, `docs/interval-record-logic.md` 참고
 - `:domain:repository`: Repository 등 다른 계층이 구현하는 인터페이스 (`LocationRepository`, `RunningTracker`, `RunningRepository`, `IntervalRepository`, `SettingsRepository`). `Flow`를 쓰므로 `kotlinx-coroutines-core`를 `api`로 의존합니다.
