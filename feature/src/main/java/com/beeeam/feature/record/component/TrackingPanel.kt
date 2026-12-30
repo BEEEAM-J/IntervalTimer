@@ -22,9 +22,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** 기록 상세 화면 패널 위쪽 모서리의 둥근 정도. 지도가 이만큼 패널 뒤로 들어간다. */
-internal val TrackingPanelCorner = 24.dp
-
 /**
  * 러닝 기록 중·일시정지·완료 상태에서 지도 위에 떠 있는 카드. (v2 디자인, #61)
  *

@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,70 +39,82 @@ import com.beeeam.domain.model.RunningSession
 import com.beeeam.feature.R
 import com.beeeam.feature.history.detail.RunningRecordDetailScreen.Event
 import com.beeeam.feature.history.detail.RunningRecordDetailScreen.State
+import com.beeeam.feature.record.component.FloatingCard
 import com.beeeam.feature.record.component.MyLocationButton
 import com.beeeam.feature.record.component.StatCards
-import com.beeeam.feature.record.component.TrackingPanelCorner
 import com.beeeam.feature.util.AppTheme
 import com.beeeam.feature.util.DarkBackground
 import com.beeeam.feature.util.DarkCard
 import com.beeeam.feature.util.DarkCardHigh
+import com.beeeam.feature.util.DarkNavigationBarIconsEffect
 import com.beeeam.feature.util.DarkStatusBarIconsEffect
 import com.beeeam.feature.util.DarkTextSecondary
-import com.beeeam.feature.util.LightNavigationBarIconsEffect
 import com.beeeam.feature.util.dateTimeText
 import com.slack.circuit.codegen.annotations.CircuitInject
 import dev.zacsweers.metro.AppScope
+import kotlin.math.roundToInt
 
 /**
- * 러닝 기록 상세. 경로 지도가 화면 위쪽을 상태바 뒤까지 채우고, 아래 어두운 패널에 거리·페이스·시간을 보여 준다.
+ * 러닝 기록 상세. 경로 지도가 화면 전체를 채우고, 아래쪽에 떠 있는 카드에 거리·페이스·시간을 보여 준다. (v2 디자인, #61)
  *
- * 탭 위를 덮는 전체 화면이라 시스템 바 아이콘 색을 직접 맞춘다. 상태바 뒤는 밝은 지도라 어둡게, 내비게이션 바 뒤는 어두운 패널이라 밝게 둔다.
+ * 탭 위를 덮는 전체 화면이라 시스템 바 아이콘 색을 직접 맞춘다. 상태바와 내비게이션 바 뒤가 모두 밝은 지도라 어둡게 둔다.
  */
 @CircuitInject(RunningRecordDetailScreen::class, AppScope::class)
 @Composable
 fun RunningRecordDetailUi(state: State, modifier: Modifier = Modifier) {
     DarkStatusBarIconsEffect()
-    LightNavigationBarIconsEffect()
+    DarkNavigationBarIconsEffect()
     AppTheme {
-        Column(
-            // 패널의 둥근 위쪽 모서리 뒤로 지도가 이어져 보이도록 패널을 모서리만큼 지도 위로 겹친다.
-            verticalArrangement = Arrangement.spacedBy(-TrackingPanelCorner),
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(DarkBackground),
         ) {
             val record = state.record
             var recenterRequest by remember { mutableIntStateOf(0) }
-            Box(modifier = Modifier.weight(1f)) {
-                if (record != null) {
-                    RouteMap(
-                        segments = record.segments,
-                        // 경로가 상태바와 뒤로 가기 버튼 밑, 패널 모서리 밑으로 숨지 않게 그 자리를 빼고 맞춘다.
-                        contentPadding = PaddingValues(
-                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + MapTopOverlayHeight,
-                            bottom = TrackingPanelCorner,
-                        ),
-                        recenterRequest = recenterRequest,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-                BackButton(
-                    onClick = { state.eventSink(Event.Back) },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(16.dp),
+            // 카드와 그 아래 여백이 차지하는 높이. 경로가 카드 밑으로 숨지 않게 지도에서 뺀다.
+            var bottomCoveredPx by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            if (record != null) {
+                RouteMap(
+                    segments = record.segments,
+                    // 경로가 상태바와 뒤로 가기 버튼 밑, 카드 밑으로 숨지 않게 그 자리를 빼고 맞춘다.
+                    contentPadding = PaddingValues(
+                        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + MapTopOverlayHeight,
+                        bottom = with(density) { bottomCoveredPx.toDp() },
+                    ),
+                    recenterRequest = recenterRequest,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                if (record != null) {
+            }
+            BackButton(
+                onClick = { state.eventSink(Event.Back) },
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(16.dp),
+            )
+            if (record != null) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                ) {
                     MyLocationButton(
                         onClick = { recenterRequest++ },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = TrackingPanelCorner + 16.dp),
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    StatsCard(
+                        record = record,
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            val rootHeight = coordinates.findRootCoordinates().size.height
+                            bottomCoveredPx = (rootHeight - coordinates.positionInRoot().y).roundToInt()
+                        },
                     )
                 }
             }
-            if (record != null) StatsPanel(record = record)
         }
     }
 }
@@ -128,14 +142,10 @@ private fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** 지도 아래 어두운 패널. 러닝을 마친 화면과 같은 카드에, 상태 배지 대신 기록 날짜를 붙인다. */
+/** 지도 위에 떠 있는 카드. 러닝을 마친 화면과 같은 카드에, 상태 배지 대신 기록 날짜를 붙인다. */
 @Composable
-private fun StatsPanel(record: RunningSession) {
-    Surface(
-        shape = RoundedCornerShape(topStart = TrackingPanelCorner, topEnd = TrackingPanelCorner),
-        color = DarkBackground,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+private fun StatsCard(record: RunningSession, modifier: Modifier = Modifier) {
+    FloatingCard(modifier = modifier) {
         StatCards(
             distanceLabel = stringResource(R.string.record_stat_distance),
             distanceMeters = record.distanceMeters,
@@ -146,9 +156,6 @@ private fun StatsPanel(record: RunningSession) {
             time = record.duration,
             badgeOnTop = true,
             badge = { DateChip(text = dateTimeText(record.startedAt)) },
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(16.dp),
         )
     }
 }

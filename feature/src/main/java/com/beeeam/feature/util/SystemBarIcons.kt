@@ -23,6 +23,10 @@ internal fun DarkStatusBarIconsEffect() = SystemBarAppearanceEffect(StatusBarApp
 @Composable
 internal fun LightNavigationBarIconsEffect() = SystemBarAppearanceEffect(NavigationBarAppearance, lightBackground = false)
 
+/** 화면이 보이는 동안 내비게이션 바 아이콘을 밝은 배경(지도 등)에 맞게 어두운 색으로 바꾼다. 화면이 사라지면 원래대로 되돌린다. */
+@Composable
+internal fun DarkNavigationBarIconsEffect() = SystemBarAppearanceEffect(NavigationBarAppearance, lightBackground = true)
+
 @Composable
 private fun SystemBarAppearanceEffect(appearance: SystemBarAppearance, lightBackground: Boolean) {
     val window = LocalActivity.current?.window ?: return
