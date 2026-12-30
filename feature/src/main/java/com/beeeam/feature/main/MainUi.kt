@@ -1,6 +1,7 @@
 package com.beeeam.feature.main
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -40,19 +41,25 @@ fun MainUi(state: MainScreen.State, modifier: Modifier = Modifier) {
                 MainBottomBar(
                     tabs = state.tabs,
                     selectedTab = state.selectedTab,
+                    transparent = state.selectedTab.drawsBehindBottomBar,
                     onTabSelected = { state.eventSink(MainScreen.Event.TabSelected(it)) },
                 )
             }
         },
     ) { innerPadding ->
-        CompositionLocalProvider(LocalBottomBarVisibility provides setBottomBarVisible) {
+        val behindBottomBar = state.selectedTab.drawsBehindBottomBar
+        CompositionLocalProvider(
+            LocalBottomBarVisibility provides setBottomBarVisible,
+            LocalBottomBarInset provides innerPadding.calculateBottomPadding(),
+        ) {
             retainedStateHolder.RetainedStateProvider(key = state.selectedTab.name) {
                 // 탭 화면의 이동 요청은 메인 화면으로 올려 루트 백스택에 쌓는다. 그래서 상세 화면은 탭과 바텀바 위를 덮는다.
                 CircuitContent(
                     screen = state.selectedTab.screen,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        // 바텀바 뒤까지 그리는 탭은 위쪽(상태바)만 비우고, 아래는 화면이 LocalBottomBarInset 으로 직접 비운다.
+                        .padding(if (behindBottomBar) PaddingValues(top = innerPadding.calculateTopPadding()) else innerPadding),
                     onNavEvent = { state.eventSink(MainScreen.Event.ChildNav(it)) },
                 )
             }

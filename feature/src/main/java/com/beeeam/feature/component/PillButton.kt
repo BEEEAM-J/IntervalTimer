@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -47,6 +48,12 @@ internal fun PillButton(
         // 바로 옆 글자가 버튼의 뜻을 전하므로 아이콘은 읽어 주지 않는다.
         Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(modifier = Modifier.width(8.dp))
-        Text(text = text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        // 지도 위 카드처럼 버튼 두 개가 좁게 나란히 놓이면 "일시 정지" 가 잘리지 않도록 글자를 줄인다.
+        Text(
+            text = text,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 20.sp),
+        )
     }
 }

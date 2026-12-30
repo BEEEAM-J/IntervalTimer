@@ -8,16 +8,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.beeeam.domain.model.RunningGoalSetting
 import com.beeeam.domain.repository.LocationRepository
 import com.beeeam.domain.repository.RunningTracker
+import com.beeeam.domain.repository.SettingsRepository
 import com.beeeam.feature.record.RunningRecordScreen.Event
 import com.beeeam.feature.record.RunningRecordScreen.State
 import com.slack.circuit.codegen.annotations.CircuitInject
+import com.slack.circuit.retained.collectAsRetainedState
 import com.slack.circuit.retained.rememberRetained
 import com.slack.circuit.runtime.presenter.Presenter
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -26,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 class RunningRecordPresenter(
     private val locationRepository: LocationRepository,
     private val runningTracker: RunningTracker,
+    private val settingsRepository: SettingsRepository,
 ) : Presenter<State> {
 
     @Composable
@@ -38,6 +43,13 @@ class RunningRecordPresenter(
         val scope = rememberCoroutineScope()
         // 기록은 RunningTracker 가 화면과 상관없이 이어가고, 화면은 그 상태를 보기만 한다.
         val tracking by runningTracker.state.collectAsState()
+        // 시작 전에 마지막으로 고른 목표. 탭을 이동했다 돌아와도 저장된 값을 다시 읽는 동안 기본값이 비치지 않게 유지한다.
+        val goal by settingsRepository.runningGoal.collectAsRetainedState(initial = RunningGoalSetting())
+
+        // 목표 변경은 저장된 값을 읽어 바꾸는 과정이 한 번에 처리되므로, 길게 눌러 빠르게 바꿔도 단계를 건너뛰지 않는다.
+        fun updateGoal(transform: (RunningGoalSetting) -> RunningGoalSetting) {
+            scope.launch { settingsRepository.updateRunningGoal(transform) }
+        }
 
         // 지도의 현재 위치 표시용. 앱이 백그라운드에 있을 때는 배터리를 쓰지 않도록 멈춘다. (러닝 기록은 RunningTracker 가 따로 받는다)
         LaunchedEffect(isVisible, permission) {
@@ -69,6 +81,7 @@ class RunningRecordPresenter(
             permission = permission,
             location = location,
             tracking = tracking,
+            goal = goal,
         ) { event ->
             when (event) {
                 is Event.PermissionUpdated -> {
@@ -83,7 +96,13 @@ class RunningRecordPresenter(
                 Event.RefreshLocation -> {
                     if (permission == LocationPermission.GRANTED) refreshLocation()
                 }
-                Event.StartTracking -> runningTracker.start()
+                is Event.SelectGoalType -> updateGoal { it.copy(type = event.type) }
+                Event.IncreaseGoal -> updateGoal { it.increased() }
+                Event.DecreaseGoal -> updateGoal { it.decreased() }
+                is Event.SelectGoalDistance -> updateGoal { it.withDistance(event.meters) }
+                is Event.SelectGoalDuration -> updateGoal { it.withDuration(event.duration) }
+                // 화면에 보이는 값은 저장이 반영되기 전일 수 있으므로, 시작할 때 저장된 목표를 다시 읽는다.
+                Event.StartTracking -> scope.launch { runningTracker.start(settingsRepository.runningGoal.first().goal) }
                 Event.PauseTracking -> runningTracker.pause()
                 Event.ResumeTracking -> runningTracker.resume()
                 Event.StopTracking -> runningTracker.stop()

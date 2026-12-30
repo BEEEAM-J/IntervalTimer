@@ -13,6 +13,9 @@
     <string name="voice_hours">%1$d시간</string>
     <string name="voice_minutes">%1$d분</string>
     <string name="voice_seconds">%1$d초</string>
+    <string name="voice_goal_half">목표의 절반을 달성했어요.</string>
+    <string name="voice_goal_distance_reached">목표 거리 %1$s킬로미터를 달성했어요.</string>
+    <string name="voice_goal_time_reached">목표 시간 %1$s을 달성했어요.</string>
     <!-- 인터벌 음성 안내 -->
     <string name="voice_interval_work">%1$d세트 운동 시작. %2$d세트 남음.</string>
     <string name="voice_interval_last_set">마지막 세트 운동 시작.</string>

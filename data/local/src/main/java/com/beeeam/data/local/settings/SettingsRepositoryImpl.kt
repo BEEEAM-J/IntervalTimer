@@ -5,7 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.beeeam.domain.model.RunningGoalSetting
+import com.beeeam.domain.model.RunningGoalType
 import com.beeeam.domain.model.VoiceSettings
 import com.beeeam.domain.repository.SettingsRepository
 import dev.zacsweers.metro.AppScope
@@ -15,6 +19,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * 설정 파일 하나에 DataStore 는 프로세스마다 하나만 있어야 해서, Context 확장 프로퍼티로 한 번만 만든다.
@@ -25,7 +30,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 /**
  * DataStore(Preferences)로 앱 설정을 저장하는 [SettingsRepository] 구현체.
  *
- * 저장된 값이 없는 항목은 [VoiceSettings] 의 기본값(켜짐)을 쓴다.
+ * 저장된 값이 없는 항목은 [VoiceSettings] 의 기본값(켜짐)과 [RunningGoalSetting] 의 기본값(목표 없음)을 쓴다.
  *
  * [context] 는 그래프에서 주입되는 Application Context 다.
  */
@@ -49,6 +54,28 @@ class SettingsRepositoryImpl(
         }
     }
 
+    override val runningGoal: Flow<RunningGoalSetting> = context.settingsDataStore.data
+        .map { it.toRunningGoal() }
+        .distinctUntilChanged()
+
+    override suspend fun updateRunningGoal(transform: (RunningGoalSetting) -> RunningGoalSetting) {
+        context.settingsDataStore.edit { preferences ->
+            val updated = transform(preferences.toRunningGoal())
+            preferences[RUNNING_GOAL_TYPE] = updated.type.name
+            preferences[RUNNING_GOAL_DISTANCE_METERS] = updated.distanceMeters
+            preferences[RUNNING_GOAL_DURATION_MINUTES] = updated.duration.inWholeMinutes.toInt()
+        }
+    }
+
+    /** 저장된 값이 범위를 벗어나거나 알 수 없는 탭이면(앱 버전이 바뀐 경우 등) 기본값과 범위 안의 값으로 맞춘다. */
+    private fun Preferences.toRunningGoal(): RunningGoalSetting {
+        val default = RunningGoalSetting()
+        val type = RunningGoalType.entries.firstOrNull { it.name == this[RUNNING_GOAL_TYPE] } ?: default.type
+        return default.copy(type = type)
+            .withDistance(this[RUNNING_GOAL_DISTANCE_METERS] ?: default.distanceMeters)
+            .withDuration(this[RUNNING_GOAL_DURATION_MINUTES]?.minutes ?: default.duration)
+    }
+
     private fun Preferences.toVoiceSettings(): VoiceSettings {
         val default = VoiceSettings()
         return VoiceSettings(
@@ -62,5 +89,8 @@ class SettingsRepositoryImpl(
         val VOICE_ENABLED = booleanPreferencesKey("voice_enabled")
         val VOICE_INTERVAL_TRANSITIONS = booleanPreferencesKey("voice_interval_transitions")
         val VOICE_RUNNING_SPLITS = booleanPreferencesKey("voice_running_splits")
+        val RUNNING_GOAL_TYPE = stringPreferencesKey("running_goal_type")
+        val RUNNING_GOAL_DISTANCE_METERS = intPreferencesKey("running_goal_distance_meters")
+        val RUNNING_GOAL_DURATION_MINUTES = intPreferencesKey("running_goal_duration_minutes")
     }
 }

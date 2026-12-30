@@ -68,12 +68,15 @@ private const val PressedWiden = 0.08f
  *
  * 누르면 바가 살짝 커지고, 누른 채로 좌우로 밀면 주황 원이 손가락 아래 탭으로 따라간다.
  * 탭 화면은 손을 뗄 때만 바꾼다. 밀면서 지나가는 탭마다 화면을 바꾸면 지도 같은 무거운 화면이 연달아 그려지기 때문이다.
+ *
+ * @param transparent 바 뒤 배경을 비울지 여부. 지도 화면에서는 지도 위에 알약만 떠 있게 한다.
  */
 @Composable
 internal fun MainBottomBar(
     tabs: List<MainTab>,
     selectedTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
+    transparent: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
@@ -101,7 +104,7 @@ internal fun MainBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DarkBackground)
+            .background(if (transparent) Color.Transparent else DarkBackground)
             .navigationBarsPadding()
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,

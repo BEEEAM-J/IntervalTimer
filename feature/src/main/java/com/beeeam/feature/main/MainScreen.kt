@@ -52,13 +52,18 @@ data object MainScreen : ParcelableScreen {
     }
 }
 
+/**
+ * @property drawsBehindBottomBar 화면을 바텀바 뒤까지 그릴지 여부. 지도 화면은 지도가 바텀바 뒤로 이어지고,
+ * 바텀바 자리는 [LocalBottomBarInset] 만큼 직접 비운다.
+ */
 enum class MainTab(
     @StringRes val labelRes: Int,
     @DrawableRes val iconRes: Int,
     val screen: Screen,
+    val drawsBehindBottomBar: Boolean = false,
 ) {
     TIMER(R.string.tab_timer, R.drawable.ic_tab_timer, IntervalTimerScreen),
-    RECORD(R.string.tab_record, R.drawable.ic_tab_record, RunningRecordScreen),
+    RECORD(R.string.tab_record, R.drawable.ic_tab_record, RunningRecordScreen, drawsBehindBottomBar = true),
     HISTORY(R.string.tab_history, R.drawable.ic_tab_history, HistoryScreen),
     SETTINGS(R.string.tab_settings, R.drawable.ic_tab_settings, SettingsScreen),
 }
