@@ -9,11 +9,13 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.beeeam.domain.model.LocationNoiseFilter
 import com.beeeam.domain.model.LocationPoint
+import com.beeeam.domain.model.RunningGoal
 import com.beeeam.domain.model.RunningSession
 import com.beeeam.domain.model.TrackingState
 import com.beeeam.domain.repository.LocationRepository
 import com.beeeam.domain.repository.RunningRepository
 import com.beeeam.domain.repository.RunningTracker
+import com.beeeam.domain.repository.SettingsRepository
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -27,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -46,10 +49,12 @@ import kotlin.time.TimeSource
  * 기록은 화면과 상관없이 [RunningRepository] 에 자동으로 저장한다. 시작할 때 만들고, 기록하는 동안 1분마다와 일시정지할 때,
  * 마칠 때 갱신해서 앱이 강제 종료돼도 마지막 저장까지는 남게 한다.
  * 강제 종료로 끝나지 않고 남은 기록은 다음에 만들어질 때 일시정지 상태로 되살려, 사용자가 재개하거나 종료할 수 있게 한다.
- * 기록 규칙(노이즈 필터, 구간, 시간 계산)은 `docs/running-record-logic.md` 를 따른다.
+ * 시작할 때 받은 목표([RunningGoal])에 닿으면 스스로 기록을 마친다. 화면이 꺼져 있어도 위치와 시간 갱신은 여기서 하므로 그대로 동작한다.
+ * 기록 규칙(노이즈 필터, 구간, 시간 계산, 목표)은 `docs/running-record-logic.md` 를 따른다.
  *
  * @param context 그래프에서 주입되는 Application Context. 권한 확인과 Service 시작에 쓴다.
  * @param runningRepository 기록을 저장하는 저장소.
+ * @param settingsRepository 되살린 기록의 목표를 읽는다. 기록 중에는 목표를 바꿀 수 없어서, 저장된 목표가 그 기록의 목표다.
  * @param timeSource 운동 시간을 재는 시계. 기기 시간이 바뀌어도 영향을 받지 않는 단조 시계를 쓴다.
  * @param clock 시작·종료 시각(기록에 남길 실제 시각)을 얻는 시계.
  */
@@ -60,6 +65,7 @@ class RunningTrackerImpl(
     private val context: Context,
     private val locationRepository: LocationRepository,
     private val runningRepository: RunningRepository,
+    private val settingsRepository: SettingsRepository,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val clock: Clock = Clock.System,
 ) : RunningTracker {
@@ -84,6 +90,9 @@ class RunningTrackerImpl(
     private var pausedMark: TimeMark? = null
     private var pausedTotal = Duration.ZERO
 
+    /** 목표에 닿아 종료를 요청했는지. 종료가 처리되기 전에 시간이 또 갱신돼도 한 번만 요청한다. */
+    private var goalStopRequested = false
+
     // 저장하는 동안(일시 중단) 다른 작업이 실행될 수 있으므로, 저장은 하나씩 순서대로 한다.
     // 그래야 기록을 만드는 중에 일시정지가 격쳐도 같은 기록을 두 번 만들지 않는다.
     private val saveMutex = Mutex()
@@ -92,7 +101,7 @@ class RunningTrackerImpl(
     // start() 는 이 작업이 끝난 뒤에 실행한다.
     private val restoreJob = scope.launch { restoreUnfinished() }
 
-    override fun start() {
+    override fun start(goal: RunningGoal) {
         scope.launch {
             restoreJob.join()
             val current = _state.value
@@ -104,6 +113,7 @@ class RunningTrackerImpl(
             startedMark = timeSource.markNow()
             pausedMark = null
             pausedTotal = Duration.ZERO
+            goalStopRequested = false
             noiseFilter.reset()
             _state.value = TrackingState.Running(
                 RunningSession(
@@ -115,6 +125,7 @@ class RunningTrackerImpl(
                     duration = Duration.ZERO,
                     pausedDuration = Duration.ZERO,
                 ),
+                goal,
             )
             startRecording()
             // 화면이 꺼지거나 앱이 백그라운드로 가도 위치를 계속 받도록 포그라운드 Service 를 띄운다.
@@ -130,7 +141,7 @@ class RunningTrackerImpl(
             // 위치 수집을 멈추면 위치 요청도 해제되어 일시정지 중에는 GPS 를 쓰지 않는다.
             stopRecording()
             pausedMark = timeSource.markNow()
-            _state.value = TrackingState.Paused(current.session.withCurrentTimes())
+            _state.value = TrackingState.Paused(current.session.withCurrentTimes(), current.goal)
             // 일시정지한 채 오래 두다 앱이 종료되는 경우가 많으므로 바로 저장한다.
             saveProgress()
         }
@@ -149,7 +160,7 @@ class RunningTrackerImpl(
             // 마지막 구간에 지점이 없으면 그 구간을 이어 쓴다. 빈 구간이 중간에 남으면 저장된 구간 번호에 빈칸이 생겨,
             // 저장소가 새 지점을 구간 번호로 가려낼 수 없기 때문이다.
             val segments = if (session.segments.lastOrNull()?.isEmpty() == true) session.segments else session.segments + listOf(emptyList())
-            _state.value = TrackingState.Running(session.copy(segments = segments).withCurrentTimes())
+            _state.value = TrackingState.Running(session.copy(segments = segments).withCurrentTimes(), current.goal)
             startRecording()
             // 이미 떠 있으면 다시 시작 요청만 받고 상태 관찰은 한 번만 한다.
             ContextCompat.startForegroundService(context, Intent(context, LocationTrackingService::class.java))
@@ -158,9 +169,10 @@ class RunningTrackerImpl(
 
     override fun stop() {
         scope.launch {
-            val session = when (val current = _state.value) {
-                is TrackingState.Running -> current.session
-                is TrackingState.Paused -> current.session
+            val current = _state.value
+            val (session, goal) = when (current) {
+                is TrackingState.Running -> current.session to current.goal
+                is TrackingState.Paused -> current.session to current.goal
                 TrackingState.Idle, is TrackingState.Finished -> return@launch
             }
             stopRecording()
@@ -174,6 +186,7 @@ class RunningTrackerImpl(
             _state.value = TrackingState.Finished(
                 // 지점이 하나도 없는 구간(재개 직후 바로 종료 등)은 경로에 의미가 없으므로 뻔다.
                 saved.copy(segments = saved.segments.filter { it.isNotEmpty() }),
+                goal,
             )
         }
     }
@@ -248,6 +261,14 @@ class RunningTrackerImpl(
             null
         } ?: return
         if (_state.value != TrackingState.Idle) return
+        val goal = try {
+            settingsRepository.runningGoal.first().goal
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read the running goal", e)
+            RunningGoal.None
+        }
 
         val paused = ((clock.now() - session.startedAt) - session.duration).coerceAtLeast(session.pausedDuration)
         val now = timeSource.markNow()
@@ -255,7 +276,8 @@ class RunningTrackerImpl(
         startedMark = now - (session.duration + paused)
         pausedTotal = paused
         pausedMark = now
-        _state.value = TrackingState.Paused(session.withCurrentTimes())
+        goalStopRequested = false
+        _state.value = TrackingState.Paused(session.withCurrentTimes(), goal)
     }
 
     /** 기록 중이거나 일시정지한 기록. 없으면 null. */
@@ -268,8 +290,8 @@ class RunningTrackerImpl(
     /** 저장소가 정한 id 를 지금 기록에 넣는다. */
     private fun setSessionId(id: Long) {
         _state.value = when (val current = _state.value) {
-            is TrackingState.Running -> TrackingState.Running(current.session.copy(id = id))
-            is TrackingState.Paused -> TrackingState.Paused(current.session.copy(id = id))
+            is TrackingState.Running -> current.copy(session = current.session.copy(id = id))
+            is TrackingState.Paused -> current.copy(session = current.session.copy(id = id))
             TrackingState.Idle, is TrackingState.Finished -> return
         }
     }
@@ -316,10 +338,19 @@ class RunningTrackerImpl(
         }
     }
 
-    /** 기록 중일 때만 [change] 를 적용하고, 운동 시간도 지금 기준으로 맞춘다. */
+    /**
+     * 기록 중일 때만 [change] 를 적용하고, 운동 시간도 지금 기준으로 맞춘다.
+     *
+     * 목표에 닿았으면 기록을 마친다. 닿은 상태를 먼저 내보내므로, 화면과 알림은 목표에 닿은 값을 본 뒤 마친 상태를 받는다.
+     */
     private inline fun updateRunning(change: (RunningSession) -> RunningSession) {
         val current = _state.value as? TrackingState.Running ?: return
-        _state.value = TrackingState.Running(change(current.session).withCurrentTimes())
+        val session = change(current.session).withCurrentTimes()
+        _state.value = current.copy(session = session)
+        if (!goalStopRequested && current.goal.isReached(session)) {
+            goalStopRequested = true
+            stop()
+        }
     }
 
     /**

@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.beeeam.feature.R
+import com.beeeam.feature.main.LocalBottomBarInset
 import com.beeeam.feature.record.RunningRecordScreen.Event
 import com.beeeam.feature.record.RunningRecordScreen.State
 import com.beeeam.feature.util.AppTheme
@@ -94,12 +96,15 @@ fun RunningRecordUi(state: State, modifier: Modifier = Modifier) {
 
     // 지도 위아래(상태바, 패널)가 어두워서 상태바 아이콘을 밝게 둔다.
     LightStatusBarIconsEffect()
+    // 이 탭은 바텀바 뒤까지 그린다. 지도는 바텀바 뒤로 이어지고, 권한 안내는 바텀바 위까지만 그린다.
+    val aboveBottomBar = modifier.padding(bottom = LocalBottomBarInset.current)
     AppTheme {
         when (state.permission) {
-            LocationPermission.UNKNOWN -> Box(modifier = modifier.fillMaxSize())
+            LocationPermission.UNKNOWN -> Box(modifier = aboveBottomBar.fillMaxSize())
             LocationPermission.GRANTED -> RecordMapContent(
                 location = state.location,
                 tracking = state.tracking,
+                goal = state.goal,
                 onStartTracking = ::startTracking,
                 eventSink = state.eventSink,
                 modifier = modifier,
@@ -108,13 +113,13 @@ fun RunningRecordUi(state: State, modifier: Modifier = Modifier) {
                 description = stringResource(R.string.record_permission_denied_description),
                 buttonText = stringResource(R.string.record_permission_request),
                 onClick = { permissionLauncher.launch(LOCATION_PERMISSIONS) },
-                modifier = modifier,
+                modifier = aboveBottomBar,
             )
             LocationPermission.PERMANENTLY_DENIED -> RecordPermissionContent(
                 description = stringResource(R.string.record_permission_permanently_denied_description),
                 buttonText = stringResource(R.string.record_open_settings),
                 onClick = { context.openAppSettings() },
-                modifier = modifier,
+                modifier = aboveBottomBar,
             )
         }
     }

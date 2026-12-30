@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
  * 위치를 받고 기록하는 일은 [RunningTracker] 가 하고, 이 Service 는 포그라운드 유지와 알림만 맡는다.
  * [RunningTracker] 가 기록을 시작할 때 이 Service 를 띄우고, 기록이 끝나면 Service 가 상태를 보고 스스로 종료한다.
  *
- * 0.5km 마다 하는 음성 안내([RunningSplitAnnouncer])도 여기서 한다. 화면이 꺼져 있어도 기록 중에는 이 Service 가 살아 있기 때문이다.
+ * 0.5km 마다 하는 음성 안내([RunningSplitAnnouncer])와 목표 안내([RunningGoalAnnouncer])도 여기서 한다.
+ * 화면이 꺼져 있어도 기록 중에는 이 Service 가 살아 있기 때문이다.
  */
 class LocationTrackingService : Service() {
 
@@ -46,6 +47,7 @@ class LocationTrackingService : Service() {
     private var observeJob: Job? = null
     private lateinit var notification: TrackingNotification
     private lateinit var splitAnnouncer: RunningSplitAnnouncer
+    private lateinit var goalAnnouncer: RunningGoalAnnouncer
 
     /** 안내 전에 저장된 설정을 읽어 둔다. 읽기 전(null)에는 안내하지 않는다. */
     private var voiceSettings: VoiceSettings? = null
@@ -56,6 +58,7 @@ class LocationTrackingService : Service() {
         super.onCreate()
         notification = TrackingNotification(this)
         splitAnnouncer = RunningSplitAnnouncer(this, voiceAnnouncer)
+        goalAnnouncer = RunningGoalAnnouncer(this, voiceAnnouncer)
         scope.launch { settingsRepository.voiceSettings.collect { voiceSettings = it } }
     }
 
@@ -75,9 +78,16 @@ class LocationTrackingService : Service() {
                     when (state) {
                         is TrackingState.Running, is TrackingState.Paused -> {
                             notification.update(state)
+                            // 목표 절반과 0.5km 지점이 겹치면 절반 안내를 먼저 한다.
+                            goalAnnouncer.onState(state, voiceSettings)
                             splitAnnouncer.onState(state, voiceSettings)
                         }
-                        TrackingState.Idle, is TrackingState.Finished -> stopTracking()
+                        is TrackingState.Finished -> {
+                            // 목표를 달성해 마쳤으면 안내한다. 음성 엔진은 남은 안내를 마친 뒤 정리되므로 바로 종료해도 된다.
+                            goalAnnouncer.onState(state, voiceSettings)
+                            stopTracking()
+                        }
+                        TrackingState.Idle -> stopTracking()
                     }
                 }
             }
